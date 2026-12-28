@@ -954,4 +954,41 @@ class XhprofProfilerTest extends TestCase
 
         $this->assertFalse(XhprofProfiler::isEnabled());
     }
+
+    #[Test]
+    public function malformedKeyPrefixFallsBackWithoutWarning(): void
+    {
+        $warnings = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = $errstr;
+            return true;
+        });
+        try {
+            foreach ([['x' => 1], true, false, new \stdClass()] as $bad) {
+                $this->bootstrapWith(['key_prefix' => $bad]);
+                self::assertSame('xhprof', Xhprof::$key_prefix, '畸形 key_prefix 落回默认值');
+            }
+            $this->bootstrapWith(['key_prefix' => 42]);
+            self::assertSame('42', Xhprof::$key_prefix);
+            $this->bootstrapWith(['key_prefix' => 1.5]);
+            self::assertSame('1.5', Xhprof::$key_prefix);
+            $this->bootstrapWith(['key_prefix' => 'my_xp']);
+            self::assertSame('my_xp', Xhprof::$key_prefix);
+        } finally {
+            restore_error_handler();
+        }
+        self::assertSame([], $warnings, '畸形 key_prefix 不应触发 Array to string conversion 等 warning');
+    }
+
+    #[Test]
+    public function nonArrayXhprofConfigFallsBackToDefaults(): void
+    {
+        $config = new FakeConfig(['xhprof' => 'oops']);
+        Xhprof::bootstrap($this->request, $this->response, $config, $this->cache, $this->logger);
+
+        self::assertFalse(XhprofProfiler::isEnabled());
+        self::assertSame('xhprof', Xhprof::$key_prefix);
+        self::assertSame(1000, Xhprof::$log_num);
+        self::assertSame(['/xhprof'], Xhprof::$ignore_url_arr);
+    }
 }

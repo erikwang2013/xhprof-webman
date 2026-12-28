@@ -777,4 +777,28 @@ class XhprofLibTest extends TestCase
         self::assertStringContainsString('boom', $this->logger->errors[0]);
         self::assertStringContainsString('Xhprof', $this->logger->errors[0]);
     }
+
+    #[Test]
+    public function xhprofErrorAndInvalidSortTolerateMissingLogger(): void
+    {
+        // getLogger() 可为 null（手动 bootstrap 未传 logger / 未 bootstrap）：
+        // 报告页解析失败或 sort 非法时不能因空指针把请求打成 500。
+        $savedLogger = Xhprof::$logger;
+        $hasContext = class_exists(\Hyperf\Context\Context::class);
+        $savedCtxLogger = $hasContext ? \Hyperf\Context\Context::get('xhprof.logger') : null;
+        Xhprof::$logger = null;
+        if ($hasContext) {
+            \Hyperf\Context\Context::set('xhprof.logger', null);
+        }
+        try {
+            XhprofLib::xhprof_error('boom');
+            XhprofLib::init_metrics(['main()' => ['wt' => 100]], null, 'bogus', false);
+            self::assertSame('wt', XhprofDisplay::sort_col());
+        } finally {
+            Xhprof::$logger = $savedLogger;
+            if ($hasContext) {
+                \Hyperf\Context\Context::set('xhprof.logger', $savedCtxLogger);
+            }
+        }
+    }
 }

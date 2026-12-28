@@ -374,7 +374,13 @@ class XhprofDisplay
   public static function xhprof_include_js_css($ui_dir_url_path = null)
   {
 
-    if (empty($ui_dir_url_path)) $ui_dir_url_path = rtrim(dirname(Xhprof::getRequest()->url()), '/\\');
+    if (!is_string($ui_dir_url_path) || $ui_dir_url_path === '') {
+      $request = Xhprof::getRequest();
+      $url = $request !== null ? $request->url() : '';
+      $ui_dir_url_path = $url !== '' ? rtrim(dirname($url), '/\\') : '';
+    }
+    // 资源前缀会被拼进单引号属性：转义引号/尖括号，避免异常 URL 逃出属性。
+    $ui_dir_url_path = htmlspecialchars($ui_dir_url_path, ENT_QUOTES, 'UTF-8');
 
     // style sheets
     // 站点图标 = 项目宠物（同一份图形在 docs/images/pet.svg，改一处要同步另一处）。
@@ -1230,7 +1236,7 @@ class XhprofDisplay
     }
 
 
-    $echo_page = '<div class="xp-card"><div class="xp-card-title">' . htmlspecialchars(strip_tags($title)) . ' ' . $display_link . '</div>';
+    $echo_page = '<div class="xp-card"><div class="xp-card-title">' . htmlspecialchars(strip_tags($title), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ' ' . $display_link . '</div>';
     // tabindex="0"：.xp-table-wrap 是 overflow-x:auto 的横向滚动容器，键盘用户要能
     // 聚焦它再用方向键滚动（不可聚焦的滚动区域在纯键盘下够不到右侧的列）
     $echo_page .= '<div class="xp-table-wrap" tabindex="0"><table class="xp-table">';
@@ -1329,7 +1335,8 @@ class XhprofDisplay
       // 坏 request_log（字段是数组/非数值）逐字段回退为空，避免 TypeError 把整页打成 503
       $raw_uri = isset($request_info['request_uri']) && is_string($request_info['request_uri'])
         ? $request_info['request_uri'] : null;
-      $request_uri = $raw_uri !== null ? htmlspecialchars(urldecode($raw_uri)) : "";
+      $request_uri = $raw_uri !== null
+        ? htmlspecialchars(urldecode($raw_uri), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : "";
       $method = isset($request_info['method']) && is_string($request_info['method'])
         ? $request_info['method'] : "";
       $create_time = isset($request_info['create_time']) && is_numeric($request_info['create_time'])
@@ -1553,10 +1560,14 @@ class XhprofDisplay
   {
     $echo_page = "";
     if (strncmp($info['fn'], 'run_init', 8) && $info['fn'] !== 'main()') {
-      if (Xhprof::$symbol_lookup_url) {
+      if (is_string(Xhprof::$symbol_lookup_url) && Xhprof::$symbol_lookup_url !== '') {
         $link = XhprofDisplay::xhprof_render_link(
           I18n::plain('sym.source'),
-          Xhprof::$symbol_lookup_url . '?symbol=' . rawurlencode($info["fn"])
+          htmlspecialchars(
+            Xhprof::$symbol_lookup_url . '?symbol=' . rawurlencode($info["fn"]),
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+          )
         );
         $echo_page .= ' (' . $link . ')';
       }

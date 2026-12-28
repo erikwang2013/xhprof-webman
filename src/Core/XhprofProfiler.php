@@ -68,12 +68,21 @@ class XhprofProfiler
             return;
         }
         $pluginConfig = $config->get('xhprof', []);
+        if (!is_array($pluginConfig)) {
+            $pluginConfig = [];
+        }
         self::$config = $pluginConfig;
         Xhprof::$ignore_url_arr = $pluginConfig['ignore_url_arr'] ?? ['/xhprof'];
         Xhprof::$time_limit = (int) ($pluginConfig['time_limit'] ?? 0);
         Xhprof::$log_num = (int) ($pluginConfig['log_num'] ?? 1000);
         Xhprof::$view_wtred = (int) ($pluginConfig['view_wtred'] ?? 3);
-        Xhprof::$key_prefix = (string) ($pluginConfig['key_prefix'] ?? 'xhprof');
+        // 形态写坏的 key_prefix（数组/布尔/对象）按默认值处理，与 symbol_lookup_url /
+        // trigger_token 同一口径：`(string)` 强转数组会立 warning 并把前缀变成 "Array"。
+        $prefix = $pluginConfig['key_prefix'] ?? 'xhprof';
+        if (is_int($prefix) || is_float($prefix)) {
+            $prefix = (string) $prefix;
+        }
+        Xhprof::$key_prefix = is_string($prefix) ? $prefix : 'xhprof';
         Xhprof::$log_ttl = (int) ($pluginConfig['log_ttl'] ?? 86400 * 7);
         // 源码链接模板：XhprofDisplay::print_source_link() 把它与 `?symbol=<urlencoded
         // 函数名>` 拼起来渲染成链接。未配（null）与形态不对（写了数组）都落到静态量的
@@ -221,6 +230,6 @@ class XhprofProfiler
             }
             $config = $cfg->get('xhprof', []);
         }
-        return $config[$key] ?? $default;
+        return is_array($config) ? ($config[$key] ?? $default) : $default;
     }
 }

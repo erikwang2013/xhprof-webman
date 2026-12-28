@@ -454,7 +454,7 @@ namespace Illuminate\Http {
         private string $host;
         private string $uri;
         private string $url;
-        private string $ip;
+        private ?string $ip;
 
         public function __construct(array $params = [], array $options = [])
         {
@@ -465,7 +465,8 @@ namespace Illuminate\Http {
             $this->host = $options['host'] ?? 'localhost';
             $this->uri = $options['uri'] ?? '/';
             $this->url = $options['url'] ?? 'http://localhost/';
-            $this->ip = $options['ip'] ?? '127.0.0.1';
+            // 真包 Request::ip() 可能为 null（没有 REMOTE_ADDR），桩要能表达这一态。
+            $this->ip = array_key_exists('ip', $options) ? $options['ip'] : '127.0.0.1';
         }
 
         public function get(string $key, mixed $default = null): mixed
@@ -511,7 +512,7 @@ namespace Illuminate\Http {
             return $this->url;
         }
 
-        public function ip(): string
+        public function ip(): ?string
         {
             return $this->ip;
         }

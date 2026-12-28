@@ -123,6 +123,15 @@ class LaravelTest extends TestCase
         $this->assertSame('10.0.0.1', $adapter->getRealIp());
     }
 
+    #[Test]
+    public function requestAdapterGetRealIpHandlesNullClientIp(): void
+    {
+        // 真实 Illuminate\Http\Request::ip() 是 ?string（没有 REMOTE_ADDR 时为 null）；
+        // 适配器声明返回 string，strict_types 下必须强转而不是直接 return。
+        $adapter = new RequestAdapter(new Request([], ['ip' => null]));
+        $this->assertSame('', $adapter->getRealIp());
+    }
+
     /**
      * get() 与 all() 必须同源 —— 同一个 key 两种取法给同一个答案。
      *

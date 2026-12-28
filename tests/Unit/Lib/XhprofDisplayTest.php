@@ -262,6 +262,36 @@ class XhprofDisplayTest extends TestCase
     }
 
     #[Test]
+    public function includeJsCssEscapesHostileAssetsPath(): void
+    {
+        $out = XhprofDisplay::xhprof_include_js_css("/x' onerror='alert(1)");
+        self::assertStringNotContainsString("onerror='alert(1)'", $out);
+        self::assertStringContainsString("/x&#039; onerror=&#039;alert(1)/css/xhprof.css", $out);
+    }
+
+    #[Test]
+    public function includeJsCssWithoutRequestDoesNotThrow(): void
+    {
+        $savedRequest = Xhprof::$request;
+        $hasContext = class_exists(\Hyperf\Context\Context::class);
+        $savedCtxRequest = $hasContext ? \Hyperf\Context\Context::get('xhprof.request') : null;
+        Xhprof::$request = null;
+        if ($hasContext) {
+            \Hyperf\Context\Context::set('xhprof.request', null);
+        }
+        try {
+            $out = XhprofDisplay::xhprof_include_js_css();
+        } finally {
+            Xhprof::$request = $savedRequest;
+            if ($hasContext) {
+                \Hyperf\Context\Context::set('xhprof.request', $savedCtxRequest);
+            }
+        }
+        self::assertStringContainsString("<link href='/pet.svg'", $out);
+        self::assertStringContainsString("<script src='/js/xhprof_report.js'>", $out);
+    }
+
+    #[Test]
     public function renderActionsRendersEmptyList(): void
     {
         self::assertSame('', XhprofDisplay::xhprof_render_actions([]));
@@ -1063,6 +1093,19 @@ class XhprofDisplayTest extends TestCase
         I18n::setLocale(I18n::FALLBACK);
         self::assertSame('', XhprofDisplay::print_source_link(['fn' => 'main()']));
         self::assertSame('', XhprofDisplay::print_source_link(['fn' => 'run_init_foo']));
+    }
+
+    #[Test]
+    public function printSourceLinkEscapesHostileLookupUrl(): void
+    {
+        Xhprof::$symbol_lookup_url = "https://example.com/?a='><script>alert(1)</script>";
+        $link = XhprofDisplay::print_source_link(['fn' => 'foo()']);
+        self::assertStringNotContainsString('<script>', $link);
+        self::assertStringContainsString('&lt;script&gt;', $link);
+        self::assertStringContainsString('&#039;', $link);
+
+        Xhprof::$symbol_lookup_url = ['not-a-string'];
+        self::assertSame('', XhprofDisplay::print_source_link(['fn' => 'foo()']));
     }
 
     #[Test]
