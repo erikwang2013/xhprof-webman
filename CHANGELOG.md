@@ -9,6 +9,19 @@
 生成的一行 compare 链接），2026-10-04 由同一工具按同一规则回溯生成。
 <!-- CHANGELOG:INSERT：新段落插在这一行下面（保持新→旧） -->
 
+## v3.10.3 — 2026-12-28
+
+### fix（修复）
+
+- **core**：harden report escaping, malformed config and adapter IP handling（0ee35b0）
+
+### chore（杂务）
+
+- sync extension manifests for v3.10.3（f26f3e4）
+- **deps**：sync composer suggested framework versions（92e91f6）
+
+**完整变更**：https://github.com/erikwang2013/xhprof-webman/compare/v3.10.2...v3.10.3
+
 ## v3.10.2 — 2026-12-28
 
 ### fix（修复）
