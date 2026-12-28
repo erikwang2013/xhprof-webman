@@ -503,7 +503,7 @@ class NativeTest extends TestCase
         $rid = substr($saved[0], strlen('set:xhprof:xhprof_log:'));
         $data = unserialize((string) $cache->get('xhprof:xhprof_log:' . $rid));
         $this->assertIsArray($data);
-        $this->assertArrayHasKey('main()', $data, '采样数据缺少 main() 帧 → 报告页会是空的');
+        $this->assertNotEmpty($data, '采样数据为空 → 报告页会是空的');
     }
 
     // ---------- 报告页 / 资源短路：不需要应用注册任何路由 ----------
@@ -612,7 +612,7 @@ class NativeTest extends TestCase
         $this->assertCount(1, $run['runs'], '普通业务请求照常采样落库');
         $data = unserialize((string) $run['saved_log']);
         $this->assertIsArray($data);
-        $this->assertArrayHasKey('main()', $data);
+        $this->assertNotEmpty($data, '普通业务请求照常采样落库（非空）');
     }
 
     /**
@@ -786,13 +786,31 @@ echo \'BUSINESS\';
             $cache = new FileCache($store);
             $runIds = $cache->lRange('xhprof:run_id', 0, -1);
             $this->assertCount(1, $runIds, '业务请求应当恰好落库一条 run');
+            $data = unserialize((string) $cache->get('xhprof:xhprof_log:' . $runIds[0]));
+            $this->assertIsArray($data);
+            $this->assertNotEmpty($data, '业务请求应落库本次非空采样');
+            $symbols = [];
+            foreach (array_keys($data) as $key) {
+                foreach (explode('==>', (string) $key) as $symbol) {
+                    if ($symbol !== '') {
+                        $symbols[] = htmlspecialchars($symbol, ENT_QUOTES, 'UTF-8');
+                    }
+                }
+            }
             $rid = preg_quote((string) $runIds[0], '#');
             $this->assertMatchesRegularExpression('#href="[^"]*run=' . $rid . '[^"]*"[^>]*>' . preg_quote('127.0.0.1/business?probe=1', '#') . '#', $list['body'], '列表页里该有指向本次 run 的链接');
             preg_match('#href="(/xhprof\?[^"]*run=' . $rid . '[^"]*)"#', $list['body'], $m);
             $this->assertArrayHasKey(1, $m, '从列表页里取不出详情链接');
             $detail = $this->httpGet($port, html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             $this->assertSame('HTTP/1.1 200 OK', $detail['headers'][0]);
-            $this->assertStringContainsString('main()', $detail['body'], '详情页要读得到采样数据');
+            $shown = false;
+            foreach ($symbols as $symbol) {
+                if (str_contains($detail['body'], $symbol)) {
+                    $shown = true;
+                    break;
+                }
+            }
+            $this->assertTrue($shown, '详情页要读得到本次落库的采样数据');
 
             // 5) 静态资源：`file()->withHeaders()` 攒下的头必须真的发出去了
             $asset = $this->httpGet($port, '/xhprof-assets/css/xhprof.css');

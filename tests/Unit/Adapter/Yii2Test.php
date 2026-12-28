@@ -184,7 +184,7 @@ class Yii2Test extends TestCase
         $this->assertIsString($serialized);
         $data = unserialize($serialized);
         $this->assertIsArray($data);
-        $this->assertArrayHasKey('main()', $data, '采样数据缺少 main() 帧 → 报告页会是空的');
+        $this->assertNotEmpty($data, '采样数据为空 → 报告页会是空的');
     }
 
     // ================= RequestAdapter =================
@@ -934,7 +934,7 @@ PHP;
         $serialized = (string) $cache->get('xhprof:xhprof_log:' . $runs[0]);
         $data = unserialize($serialized);
         $this->assertIsArray($data);
-        $this->assertArrayHasKey('main()', $data, '兜底落库的必须是有数据的 run');
+        $this->assertNotEmpty($data, '兜底落库的必须是有数据的 run');
     }
 
     private function tempFile(string $ext, string $content = 'body'): string

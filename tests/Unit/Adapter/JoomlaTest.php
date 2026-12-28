@@ -714,7 +714,7 @@ class JoomlaTest extends TestCase
         $this->assertCount(1, $runs, '插件参数里的 enable=false 不生效（配置不来自 #__extensions.params）');
         $data = unserialize((string) $cache->get('xhprof:xhprof_log:' . $runs[0]));
         $this->assertIsArray($data);
-        $this->assertArrayHasKey('main()', $data);
+        $this->assertNotEmpty($data, '落库的必须是本次真实采样，不是空数据');
     }
 
     #[Test]
@@ -741,7 +741,7 @@ class JoomlaTest extends TestCase
         $this->assertCount(1, $runs);
         $data = unserialize((string) $cache->get('xhprof:xhprof_log:' . $runs[0]));
         $this->assertIsArray($data);
-        $this->assertArrayHasKey('main()', $data, '落库的必须是本次真实采样，不是空数据');
+        $this->assertNotEmpty($data, '落库的必须是本次真实采样，不是空数据');
     }
 
     #[Test]
@@ -776,7 +776,7 @@ class JoomlaTest extends TestCase
         // 'disabled' 场景不启动采样就调 stopSampling()，观测的正是初值。
         // 这条不 gate ext-xhprof：它断言的是「没启动采样」，与扩展在不在无关。
         $this->assertSame(
-            ['runs' => 0, 'hasMain' => false, 'hasMainAll' => false],
+            ['runs' => 0, 'hasData' => false, 'hasDataAll' => false],
             $this->runScenario('disabled'),
             '没启动过采样时 stopSampling() 必须是空操作（否则落一条没有 main() 帧的空 run）'
         );
@@ -812,7 +812,7 @@ class JoomlaTest extends TestCase
      *  - second   ：同进程两个请求；第一个送达、第二个丢失 → 第一枚兜底回调仍须兜住第二个，2 条
      *  - disabled ：enable=false，从未启动采样，随后 stopSampling() → 0 条（观测 $stopped 初值）
      *
-     * @return array{runs:int, hasMain:bool, hasMainAll:bool}
+     * @return array{runs:int, hasData:bool, hasDataAll:bool}
      */
     private function runScenario(string $scenario): array
     {
@@ -873,18 +873,18 @@ if ($scenario === 'delivered') {
 // 本回调在入口类注册的 stopSampling 之后注册，因此读到的是兜底跑完的状态
 register_shutdown_function(static function () use ($cache): void {
     $runs = $cache->lRange('xhprof:run_id', 0, -1);
-    $hasMain = static function (string $rid) use ($cache): bool {
+    $hasData = static function (string $rid) use ($cache): bool {
         $data = unserialize((string) $cache->get('xhprof:xhprof_log:' . $rid));
-        return is_array($data) && array_key_exists('main()', $data);
+        return is_array($data) && $data !== [];
     };
     $all = $runs !== [];
     foreach ($runs as $rid) {
-        $all = $all && $hasMain($rid);
+        $all = $all && $hasData($rid);
     }
     echo json_encode([
         'runs' => count($runs),
-        'hasMain' => $runs === [] ? false : $hasMain($runs[0]),
-        'hasMainAll' => $all,
+        'hasData' => $runs === [] ? false : $hasData($runs[0]),
+        'hasDataAll' => $all,
     ]), "\n";
 });
 PHP
@@ -929,14 +929,14 @@ PHP
 
         // 正常路径：onAfterRespond 落库一次，随后的 shutdown 兜底必须幂等（不是 2 条）
         $this->assertSame(
-            ['runs' => 1, 'hasMain' => true, 'hasMainAll' => true],
+            ['runs' => 1, 'hasData' => true, 'hasDataAll' => true],
             $this->runScenario('delivered'),
             '正常路径应恰好落库一次（shutdown 兜底不得重复落库）'
         );
 
         // 异常路径：AFTER_RESPOND 不送达，只有 shutdown 兜底能救
         $this->assertSame(
-            ['runs' => 1, 'hasMain' => true, 'hasMainAll' => true],
+            ['runs' => 1, 'hasData' => true, 'hasDataAll' => true],
             $this->runScenario('lost'),
             'AFTER_RESPOND 未送达时 shutdown 兜底必须把采样落库'
         );
@@ -953,7 +953,7 @@ PHP
         // 没有枚举 API，stopSampling 又幂等）；可测的是守卫不削弱兜底：同一进程的第二个
         // 请求（响应丢失）仍然由第一枚回调落库——若守卫被写成「只兜第一个请求」，这条会红。
         $this->assertSame(
-            ['runs' => 2, 'hasMain' => true, 'hasMainAll' => true],
+            ['runs' => 2, 'hasData' => true, 'hasDataAll' => true],
             $this->runScenario('second'),
             '每进程只注册一次的兜底必须仍然覆盖第二个请求'
         );

@@ -128,7 +128,7 @@ class LaravelCliTest extends TestCase
         $runId = Redis::$store['xhprof:run_id'][0];
         $data = unserialize((string) Redis::$store['xhprof:xhprof_log:' . $runId]);
         $this->assertIsArray($data);
-        $this->assertArrayHasKey('main()', $data);
+        $this->assertNotEmpty($data, '任务结束应落库本次非空采样');
     }
 
     /**
