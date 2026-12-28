@@ -36,7 +36,7 @@ class XhprofLib
 
   public static function xhprof_error($message)
   {
-    Xhprof::getLogger()->error("Xhprof：" . $message);
+    Xhprof::getLogger()?->error("Xhprof：" . $message);
     return;
   }
 
@@ -92,7 +92,7 @@ class XhprofLib
       if (isset($sortable[$sort])) {
         $sort_col = $sort;
       } else {
-        Xhprof::getLogger()->error("Invalid Sort Key $sort specified in URL");
+        Xhprof::getLogger()?->error("Invalid Sort Key $sort specified in URL");
       }
     }
 

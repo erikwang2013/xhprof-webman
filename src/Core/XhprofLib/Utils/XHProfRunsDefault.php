@@ -333,7 +333,7 @@ class XHProfRunsDefault implements XHProfRuns
                 . '<td><input type="checkbox" class="xp-run-cb" value="' . $run_id
                 . '" data-create-time="' . (int) ($request_arr['create_time'] ?? 0)
                 . '" aria-label="' . I18n::plain('runs.selectRow') . '"></td>'
-                . '<td>' . htmlspecialchars($method) . '</td>'
+                . '<td>' . htmlspecialchars($method, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</td>'
                 // 不带 `all=1`：列表页点进任一 run 默认渲染「前 100 + 显示全部」，
                 // 而不是把整个函数表一次性铺出来（1 万函数实测 6.5MB HTML），
                 // `all=1` 时标题里的「显示全部」链接也一并消失（full_report 的 limit 判定）。
@@ -341,11 +341,11 @@ class XHProfRunsDefault implements XHProfRuns
                     'run' => $run_id,
                     'source' => $source,
                     'requrl' => $request_uri,
-                )) . '">' . htmlspecialchars($request_uri) . '</a></td>'
+                )) . '">' . htmlspecialchars($request_uri, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a></td>'
                 . '<td>' . date('Y-m-d H:i:s', (int) ($request_arr['create_time'] ?? 0)) . '</td>'
                 . '<td class="' . trim($wtClass) . '">' . $wt . '</td>'
                 . '<td>' . $mu . '</td>'
-                . '<td>' . htmlspecialchars($ip) . '</td>'
+                . '<td>' . htmlspecialchars($ip, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</td>'
                 . '</tr>';
             $table_html .= $tr;
         }

@@ -59,12 +59,15 @@ class RequestAdapter implements RequestInterface
     public function getRealIp(): string
     {
         $params = $this->request->getServerParams();
-        if (!empty($params['x-forwarded-for'])) {
-            return trim(explode(',', $params['x-forwarded-for'])[0]);
+        $forwarded = $params['x-forwarded-for'] ?? null;
+        if (is_string($forwarded) && $forwarded !== '') {
+            return trim(explode(',', $forwarded)[0]);
         }
-        if (!empty($params['x-real-ip'])) {
-            return $params['x-real-ip'];
+        $realIp = $params['x-real-ip'] ?? null;
+        if (is_string($realIp) && $realIp !== '') {
+            return $realIp;
         }
-        return $params['remote_addr'] ?? '127.0.0.1';
+        $remote = $params['remote_addr'] ?? null;
+        return is_string($remote) && $remote !== '' ? $remote : '127.0.0.1';
     }
 }

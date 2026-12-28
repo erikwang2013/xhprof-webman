@@ -172,6 +172,18 @@ class HyperfTest extends TestCase
                 [],
                 '127.0.0.1',
             ],
+            'x-forwarded-for 非字符串时回退 remote_addr' => [
+                ['x-forwarded-for' => ['1.2.3.4'], 'remote_addr' => '7.7.7.7'],
+                '7.7.7.7',
+            ],
+            'x-real-ip 非字符串时回退 remote_addr' => [
+                ['x-real-ip' => ['8.8.8.8'], 'remote_addr' => '7.7.7.7'],
+                '7.7.7.7',
+            ],
+            'remote_addr 非字符串时回退 127.0.0.1' => [
+                ['remote_addr' => ['9.9.9.9']],
+                '127.0.0.1',
+            ],
         ];
     }
 

@@ -65,6 +65,8 @@ class RequestAdapter implements RequestInterface
 
     public function getRealIp(): string
     {
-        return $this->request->ip();
+        // Symfony/Laravel 的 ip() 是 ?string（没有 REMOTE_ADDR 时为 null），
+        // strict_types 下直接 return 会抛 TypeError。
+        return (string) $this->request->ip();
     }
 }
