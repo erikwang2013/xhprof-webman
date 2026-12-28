@@ -139,13 +139,17 @@ class XhprofProfiler
         // 触发**不**绕过 ignore_url_arr：ignore 管「哪些路径永不记录」，触发管「这次要不要
         // 记录」，两条独立轴——各入口对报告页/ignore 路径的守卫在 start() 之前，带密钥
         // 也一样跳过。
-        // 配置侧的空判定与 (string) 强转逐字照 auth_token 先例（数字密钥不加引号也能用）；
+        // 数字密钥不加引号也能用（int/float 转串）；数组/布尔这类写坏的配置按未配置处理，
+        // 不能 (string) 强转——那会把数组变成 "Array" 并触发 warning（照 auth_token 先例）。
         // 请求侧 header(): ?string 由全部 12 家适配器声明保证（数组会被 PHP 的返回类型
         // 在适配器边界上截成 TypeError，漏不进来），is_string 需要的是「有值」这一半。
         $expected = self::configValue('trigger_token', null);
-        if ($expected !== null && $expected !== '') {
+        if (is_int($expected) || is_float($expected)) {
+            $expected = (string) $expected;
+        }
+        if (is_string($expected) && $expected !== '') {
             $header = Xhprof::getRequest()?->header(self::TRIGGER_HEADER);
-            if (is_string($header) && hash_equals((string) $expected, $header)) {
+            if (is_string($header) && hash_equals($expected, $header)) {
                 return true;
             }
         }

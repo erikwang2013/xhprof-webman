@@ -548,6 +548,34 @@ class SymfonyTest extends TestCase
         $this->assertSame([], $this->runs($cache));
     }
 
+    /**
+     * assets_url 写成数组（配置写坏）时按未配置处理，不能 (string) 强转触发
+     * "Array to string conversion"；请求照常落回业务分支。
+     */
+    #[Test]
+    public function arrayAssetsUrlIsIgnoredWithoutWarning(): void
+    {
+        $cache = new FakeCache();
+        $event = $this->requestEvent('http://example.com/Array/css/xhprof.css');
+
+        $previous = error_reporting(E_ALL);
+        set_error_handler(static function (int $errno, string $errstr): bool {
+            if (!(error_reporting() & $errno)) {
+                return false;
+            }
+            throw new \ErrorException($errstr, 0, $errno);
+        });
+        try {
+            $this->listener($cache, ['enable' => false, 'assets_url' => ['/static/xhprof']])->onRequest($event);
+        } finally {
+            restore_error_handler();
+            error_reporting($previous);
+        }
+
+        $this->assertFalse($event->hasResponse(), '数组 assets_url 按未配置：不进资源短路，也不应抛异常');
+        $this->assertSame([], $cache->calls);
+    }
+
     // ---------- 入口类：守卫 2（子请求） ----------
 
     #[Test]

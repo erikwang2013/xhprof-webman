@@ -393,6 +393,58 @@ class XhprofProfilerTest extends TestCase
     }
 
     /**
+     * trigger_token 写成非字符串（数组/布尔）按未配置处理：不能 (string) 强转——
+     * 数组会触发 "Array to string conversion"（严格宿主升异常直接 500），
+     * 且强转结果（"Array"/"1"）会与同名请求头逐字匹配上而被误当成触发。
+     */
+    #[Test]
+    public function nonStringTriggerTokenIsIgnoredWithoutWarning(): void
+    {
+        $cases = [
+            '数组' => [['s3cret-token'], 'Array'],
+            '布尔' => [true, '1'],
+        ];
+        foreach ($cases as $case => [$configured, $header]) {
+            $this->bootstrapWithTrigger($configured, $header, 0.0);
+
+            $previous = error_reporting(E_ALL);
+            set_error_handler(static function (int $errno, string $errstr): bool {
+                if (!(error_reporting() & $errno)) {
+                    return false;
+                }
+                throw new \ErrorException($errstr, 0, $errno);
+            });
+            try {
+                XhprofProfiler::start();
+            } catch (\ErrorException $e) {
+                $this->fail("{$case} trigger_token 不该产生 warning：" . $e->getMessage());
+            } finally {
+                restore_error_handler();
+                error_reporting($previous);
+            }
+
+            $this->assertFalse(self::profilerRunning(), "{$case}：写坏的 trigger_token 按未配置处理，rate=0 不采");
+        }
+    }
+
+    /** 数字密钥不加引号也能用：int/float 配置转成串后与请求头逐字比较（照 auth_token 先例）。 */
+    #[Test]
+    public function numericTriggerTokenStillMatchesStringifiedHeader(): void
+    {
+        if (!extension_loaded('xhprof')) {
+            $this->markTestSkipped('ext-xhprof 未加载');
+        }
+
+        foreach ([[123456, '123456'], [12.5, '12.5']] as [$configured, $header]) {
+            $this->bootstrapWithTrigger($configured, $header, 0.0, new FakeCache());
+
+            XhprofProfiler::start();
+            $this->assertTrue(self::profilerRunning(), '数字 trigger_token 必须照旧生效');
+            XhprofProfiler::stop();
+        }
+    }
+
+    /**
      * hash_equals 形状：长度不同 / 空值不炸（返回 false，不抛不警告——failOnWarning 下
      * 任何 warning 都会让本用例红）。
      */

@@ -172,7 +172,7 @@ class XhprofLib
       return false;
     }
 
-    $main_info = $raw_data["main()"];
+    $main_info = $raw_data["main()"] ?? null;
     if (empty($main_info)) {
       XhprofLib::xhprof_error("XHProf: main() missing in raw data for Run ID: $run_id");
       return false;
@@ -188,7 +188,8 @@ class XhprofLib
     }
 
     foreach ($raw_data as $info) {
-      $val = $info[$metric];
+      // 坏边可能缺指标键或不是数组：按 0 处理（不因一条坏边否掉整份 run，也不立警告）
+      $val = is_array($info) ? ($info[$metric] ?? 0) : 0;
       if ($val < 0) {
         XhprofLib::xhprof_error("XHProf: $metric should not be negative: Run ID $run_id"
           . serialize($info));
@@ -319,11 +320,11 @@ class XhprofLib
 
         if (!isset($raw_data_total[$parent_child])) {
           foreach ($metrics as $metric) {
-            $raw_data_total[$parent_child][$metric] = ($wt * $info[$metric]);
+            $raw_data_total[$parent_child][$metric] = ($wt * ($info[$metric] ?? 0));
           }
         } else {
           foreach ($metrics as $metric) {
-            $raw_data_total[$parent_child][$metric] += ($wt * $info[$metric]);
+            $raw_data_total[$parent_child][$metric] += ($wt * ($info[$metric] ?? 0));
           }
         }
       }
@@ -385,7 +386,7 @@ class XhprofLib
       list($parent, $child) = XhprofLib::xhprof_parse_parent_child($parent_child);
       if ($parent) {
         foreach ($metrics as $metric) {
-          if (isset($symbol_tab[$parent])) $symbol_tab[$parent]["excl_" . $metric] -= $info[$metric];
+          if (isset($symbol_tab[$parent])) $symbol_tab[$parent]["excl_" . $metric] -= ($info[$metric] ?? 0);
         }
       }
     }
@@ -416,9 +417,11 @@ class XhprofLib
         }
       }
 
-      if ($display_calls) $xhprof_delta[$parent_child]["ct"] -= $info["ct"];
+      if ($display_calls) {
+        $xhprof_delta[$parent_child]["ct"] = ($xhprof_delta[$parent_child]["ct"] ?? 0) - ($info["ct"] ?? 0);
+      }
       foreach ($metrics as $metric) {
-        $xhprof_delta[$parent_child][$metric] -= $info[$metric];
+        $xhprof_delta[$parent_child][$metric] = ($xhprof_delta[$parent_child][$metric] ?? 0) - ($info[$metric] ?? 0);
       }
     }
 
@@ -441,14 +444,14 @@ class XhprofLib
 
       if (!isset($symbol_tab[$child])) {
         $symbol_tab[$child] = array();
-        if ($display_calls) $symbol_tab[$child] = array("ct" => $info["ct"]);
+        if ($display_calls) $symbol_tab[$child] = array("ct" => $info["ct"] ?? 0);
         foreach ($metrics as $metric) {
-          $symbol_tab[$child][$metric] = $info[$metric];
+          $symbol_tab[$child][$metric] = $info[$metric] ?? 0;
         }
       } else {
-        if ($display_calls) $symbol_tab[$child]["ct"] += $info["ct"];
+        if ($display_calls) $symbol_tab[$child]["ct"] += $info["ct"] ?? 0;
         foreach ($metrics as $metric) {
-          $symbol_tab[$child][$metric] += $info[$metric];
+          $symbol_tab[$child][$metric] += $info[$metric] ?? 0;
         }
       }
     }

@@ -1322,14 +1322,23 @@ class XhprofDisplay
       $echo_page .= '</table>';
 
     } else {
-      $request_info = XhprofLib::getRequestLog(Xhprof::getRequest()->get('run')) ?: [];
-      $request_uri = isset($request_info['request_uri']) ? htmlspecialchars(urldecode($request_info['request_uri'])) : "";
-      $method = $request_info['method'] ?? "";
-      $create_time_text = "";
-      if (isset($request_info['create_time']) && !empty($request_info['create_time'])) {
-        $create_time_text = date('Y-m-d H:i:s', $request_info['create_time']);
+      $request_info = XhprofLib::getRequestLog(Xhprof::getRequest()->get('run'));
+      if (!is_array($request_info)) {
+        $request_info = array();
       }
-      $ip = $request_info['ip'] ?? "";
+      // 坏 request_log（字段是数组/非数值）逐字段回退为空，避免 TypeError 把整页打成 503
+      $raw_uri = isset($request_info['request_uri']) && is_string($request_info['request_uri'])
+        ? $request_info['request_uri'] : null;
+      $request_uri = $raw_uri !== null ? htmlspecialchars(urldecode($raw_uri)) : "";
+      $method = isset($request_info['method']) && is_string($request_info['method'])
+        ? $request_info['method'] : "";
+      $create_time = isset($request_info['create_time']) && is_numeric($request_info['create_time'])
+        ? (int) $request_info['create_time'] : 0;
+      $create_time_text = "";
+      if ($create_time > 0) {
+        $create_time_text = date('Y-m-d H:i:s', $create_time);
+      }
+      $ip = isset($request_info['ip']) && is_string($request_info['ip']) ? $request_info['ip'] : "";
 
       $echo_page .= '<table class="xp-table"><tr>';
       $echo_page .= "<td colspan='8' style='text-align:center;font-weight:600'>{$request_uri}</td>";
@@ -1365,7 +1374,6 @@ class XhprofDisplay
       //     落到查询串上，参数据此保住；run/all 等仍被摘掉，链接才落到列表页而不是继续
       //     停在单跑页。**别把 requrl 移出 VIEW_PARAMS**：默认 drop 表是全页面链接的
       //     传播规则，动它会顺带把它塞进 symbol/sort/导出等所有别的链接。
-      $raw_uri = $request_info['request_uri'] ?? null;
       $cur_run = Xhprof::getRequest()->get('run');
       $run_nav_links = array();
       if (is_string($raw_uri) && $raw_uri !== '') {
@@ -1376,8 +1384,8 @@ class XhprofDisplay
       }
       if (is_string($cur_run) && $cur_run !== ''
         && is_string($raw_uri) && $raw_uri !== ''
-        && !empty($request_info['create_time'])) {
-        $prev_run = XHProfRunsDefault::findPreviousRunForUri($raw_uri, (int) $request_info['create_time']);
+        && $create_time > 0) {
+        $prev_run = XHProfRunsDefault::findPreviousRunForUri($raw_uri, $create_time);
         if ($prev_run !== null) {
           $run_nav_links[] = XhprofDisplay::xhprof_render_link(
             I18n::plain('run.previous'),
@@ -1658,8 +1666,8 @@ class XhprofDisplay
         ) . "</td>";
         $avg_info1 = I18n::plain('common.na');
         $avg_info2 = I18n::plain('common.na');
-        if ($symbol_info1['ct'] > 0) $avg_info1 = ($symbol_info1[$m] / $symbol_info1['ct']);
-        if ($symbol_info2['ct'] > 0) $avg_info2 = ($symbol_info2[$m] / $symbol_info2['ct']);
+        if (($symbol_info1['ct'] ?? 0) > 0) $avg_info1 = ($symbol_info1[$m] / $symbol_info1['ct']);
+        if (($symbol_info2['ct'] ?? 0) > 0) $avg_info2 = ($symbol_info2[$m] / $symbol_info2['ct']);
         // 任一侧 ct 为 0 时 avg 保持 common.na 的文案（字符串），不能直接相减：
         // PHP 8 下 float - 'N/A' 抛 TypeError。
         $avg_diff = (is_numeric($avg_info1) && is_numeric($avg_info2))
@@ -1816,7 +1824,7 @@ class XhprofDisplay
     // Related javascript code is in: xhprof_report.js
     $echo_page .= "\n";
     $echo_page .= '<script language="javascript">' . "\n";
-    $echo_page .= "var func_name = " . json_encode($rep_symbol) . ";\n";
+    $echo_page .= "var func_name = " . json_encode($rep_symbol, JSON_INVALID_UTF8_SUBSTITUTE) . ";\n";
     $echo_page .= "var total_child_ct  = " . $base_ct . ";\n";
     if ($display_calls) $echo_page .= "var func_ct   = " . $symbol_info["ct"] . ";\n";
     $echo_page .= "var func_metrics = new Array();\n";

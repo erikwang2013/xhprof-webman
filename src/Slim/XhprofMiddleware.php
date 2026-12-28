@@ -107,8 +107,8 @@ class XhprofMiddleware implements MiddlewareInterface
         }
 
         // 3) 静态资源短路
-        $assetsUrl = (string) $cfg->get('xhprof.assets_url', '/xhprof-assets');
-        if ($assetsUrl !== '' && str_starts_with($path, rtrim($assetsUrl, '/') . '/')) {
+        $assetsUrl = $cfg->get('xhprof.assets_url', '/xhprof-assets');
+        if (is_string($assetsUrl) && $assetsUrl !== '' && str_starts_with($path, rtrim($assetsUrl, '/') . '/')) {
             return CoreStaticController::serve($req, $res)->send();
         }
 

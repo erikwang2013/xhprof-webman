@@ -1426,6 +1426,47 @@ class XhprofTest extends TestCase
         ], $data['runs'][0], '行 = run_id + request_log 稳定字段');
     }
 
+    /**
+     * 列表 JSON 导出的 requestRow() 同样要容忍坏 request_log 字段（缺键/数组值）：
+     * 字符串字段回退为空串，不能触发 Undefined array key / Array to string conversion。
+     */
+    #[Test]
+    public function formatJsonListToleratesMalformedRequestLogFields(): void
+    {
+        $this->cache->set(Xhprof::$key_prefix . ':request_log:aaa1111111111111', json_encode([
+            'request_uri' => ['/bad'], 'method' => ['GET'], 'wt' => 1.0, 'mu' => 2.0,
+            'ip' => ['203.0.113.9'], 'create_time' => 1700000100,
+        ]));
+        $this->cache->set(Xhprof::$key_prefix . ':request_log:bbb2222222222222', json_encode(['wt' => 1.0]));
+        $this->cache->lPush(Xhprof::$key_prefix . ':run_id', 'aaa1111111111111');
+        $this->cache->lPush(Xhprof::$key_prefix . ':run_id', 'bbb2222222222222');
+        $this->bootWith([], ['format' => 'json']);
+
+        $previous = error_reporting(E_ALL);
+        set_error_handler(static function (int $errno, string $errstr): bool {
+            if (!(error_reporting() & $errno)) {
+                return false;
+            }
+            throw new \ErrorException($errstr, 0, $errno);
+        });
+        try {
+            Xhprof::index();
+        } finally {
+            restore_error_handler();
+            error_reporting($previous);
+        }
+
+        $this->assertSame(200, $this->response->status);
+        $data = json_decode($this->response->body, true);
+        $this->assertIsArray($data);
+        $this->assertSame(['bbb2222222222222', 'aaa1111111111111'], array_column($data['runs'], 'run_id'));
+        foreach ($data['runs'] as $row) {
+            $this->assertSame('', $row['method']);
+            $this->assertSame('', $row['request_uri']);
+            $this->assertSame('', $row['ip']);
+        }
+    }
+
     /** csv 无 run 仍是 400：拍板不变（列表 CSV 没有消费场景），别被 json 的新语义带跑。 */
     #[Test]
     public function formatCsvWithoutARunIsStillABadRequest(): void

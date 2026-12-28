@@ -739,12 +739,12 @@ class Xhprof
             return null;
         }
         return [
-            'method'      => (string) ($row['method'] ?? ''),
-            'request_uri' => (string) ($row['request_uri'] ?? ''),
+            'method'      => is_string($row['method'] ?? null) ? $row['method'] : '',
+            'request_uri' => is_string($row['request_uri'] ?? null) ? $row['request_uri'] : '',
             'create_time' => (int) ($row['create_time'] ?? 0),
             'wt'          => (float) ($row['wt'] ?? 0),
             'mu'          => (float) ($row['mu'] ?? 0),
-            'ip'          => (string) ($row['ip'] ?? ''),
+            'ip'          => is_string($row['ip'] ?? null) ? $row['ip'] : '',
         ];
     }
 

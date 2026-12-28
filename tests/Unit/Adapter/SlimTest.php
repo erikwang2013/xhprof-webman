@@ -730,6 +730,38 @@ class SlimTest extends TestCase
     }
 
     /**
+     * assets_url 写成数组（配置写坏）时按未配置处理，不能 (string) 强转触发
+     * "Array to string conversion"；请求直接放行，不被资源短路吞掉。
+     */
+    #[Test]
+    public function middlewareArrayAssetsUrlIsIgnoredWithoutWarning(): void
+    {
+        $cache = new FakeCache();
+        $response = new FakePsrResponse(200);
+        $middleware = $this->middleware($cache, ['enable' => false, 'assets_url' => ['/static/xhprof']]);
+
+        $previous = error_reporting(E_ALL);
+        set_error_handler(static function (int $errno, string $errstr): bool {
+            if (!(error_reporting() & $errno)) {
+                return false;
+            }
+            throw new \ErrorException($errstr, 0, $errno);
+        });
+        try {
+            $result = $middleware->process(
+                new FakeServerRequest('GET', 'http://example.com/Array/css/xhprof.css'),
+                $this->handlerReturning($response)
+            );
+        } finally {
+            restore_error_handler();
+            error_reporting($previous);
+        }
+
+        $this->assertSame($response, $result, '数组 assets_url 按未配置处理：请求应原样放行');
+        $this->assertSame([], $cache->calls);
+    }
+
+    /**
      * 配了自定义 `assets_url` 时，本中间件短路到的资源真能读到文件内容。
      *
      * 曾用名 `assetsUrlOverrideIsBrokenByCoreHardcodedPrefix`：Core 把前缀硬编码成
