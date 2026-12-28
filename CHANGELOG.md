@@ -9,6 +9,25 @@
 生成的一行 compare 链接），2026-10-04 由同一工具按同一规则回溯生成。
 <!-- CHANGELOG:INSERT：新段落插在这一行下面（保持新→旧） -->
 
+## v3.10.2 — 2026-12-28
+
+### fix（修复）
+
+- **core**：harden malformed config and report inputs against warnings（92176b7）
+  > - tolerate non-string trigger_token / assets_url config instead of (string) casting arrays
+  > - tolerate corrupt request_log fields in run list, JSON export, and full report metadata
+  > - treat missing raw-run metrics as zero in validation, aggregate, flat, and diff math
+  > - fix samples-only diff AVG undefined ct and invalid UTF-8 symbol in inline JS
+  > - defer SamplingGuard warning until a logger is available so it is not swallowed
+  > - add regression tests for each path
+
+### chore（杂务）
+
+- sync extension manifests for v3.10.2（6c8eb7b）
+- 清理主分支中的开发专用文件（静态站点、规划、报告等） [skip ci]（b5a2e28）
+
+**完整变更**：https://github.com/erikwang2013/xhprof-webman/compare/v3.10.1...v3.10.2
+
 ## v3.10.1 — 2026-11-05
 
 ### fix（修复）
