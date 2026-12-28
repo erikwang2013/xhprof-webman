@@ -9,6 +9,18 @@
 生成的一行 compare 链接），2026-10-04 由同一工具按同一规则回溯生成。
 <!-- CHANGELOG:INSERT：新段落插在这一行下面（保持新→旧） -->
 
+## v3.10.4 — 2026-12-28
+
+### test（测试）
+
+- tolerate xhprof 2.3.10 root-frame drift in wiring assertions（9bd8069）
+
+### chore（杂务）
+
+- sync extension manifests for v3.10.4（c413cf9）
+
+**完整变更**：https://github.com/erikwang2013/xhprof-webman/compare/v3.10.3...v3.10.4
+
 ## v3.10.3 — 2026-12-28
 
 ### fix（修复）
