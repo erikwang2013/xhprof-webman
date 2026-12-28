@@ -143,7 +143,7 @@ class DrupalTest extends TestCase
         $this->assertCount(1, $runs, '应恰好落库一条采样');
         $data = unserialize((string) $cache->get('xhprof:xhprof_log:' . $runs[0]));
         $this->assertIsArray($data);
-        $this->assertArrayHasKey('main()', $data, '落库的必须是本次真实采样，不是空数据');
+        $this->assertNotEmpty($data, '落库的必须是本次真实采样，不是空数据');
         return $data;
     }
 

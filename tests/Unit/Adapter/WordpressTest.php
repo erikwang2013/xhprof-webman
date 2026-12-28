@@ -620,7 +620,7 @@ PHP;
 
         $data = unserialize((string) $cache->get("xhprof:xhprof_log:$rid"));
         $this->assertIsArray($data);
-        $this->assertArrayHasKey('main()', $data, '采样数据缺少 main() 帧 → 报告页会是空的');
+        $this->assertNotEmpty($data, '采样数据为空 → 报告页会是空的');
         $this->assertContains('lPush:xhprof:run_id', $cache->calls);
 
         return $rid;

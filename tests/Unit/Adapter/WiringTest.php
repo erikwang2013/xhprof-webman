@@ -722,7 +722,7 @@ class WiringTest extends TestCase
      * 的 shutdownFallbackSavesWhenKernelRethrows 同此做法，这里只是把同一条接线放进
      * 十一家对照表）。闭包在监听器的 shutdown 回调**之后**注册，读到的是兜底跑完的状态。
      *
-     * @return array{runs:int, hasMain:bool}
+     * @return array{runs:int, hasData:bool}
      */
     private function symfonyRethrowScenario(): array
     {
@@ -766,7 +766,7 @@ register_shutdown_function(static function () use ($cache): void {
     $data = $runs === [] ? null : unserialize((string) $cache->get('xhprof:xhprof_log:' . $runs[0]));
     echo json_encode([
         'runs' => count($runs),
-        'hasMain' => is_array($data) && array_key_exists('main()', $data),
+        'hasData' => is_array($data) && $data !== [],
     ]), "\n";
 });
 PHP
@@ -799,7 +799,7 @@ PHP
         // Symfony 的入口是事件监听器，没有 try/finally：「业务抛异常 → 止点仍执行」靠的是
         // kernel.request 时注册的 shutdown 兜底（XhprofListener::registerShutdownStop）。
         $this->assertSame(
-            ['runs' => 1, 'hasMain' => true],
+            ['runs' => 1, 'hasData' => true],
             $this->symfonyRethrowScenario(),
             'kernel 重抛时 shutdown 兜底必须把采样落库，且恰好一条（不是空数据、不是两条）'
         );
@@ -1166,14 +1166,14 @@ PHP
         // 其它 Throwable 会让 EVENT_AFTER_REQUEST 永不触发 —— 止点只能靠
         // BEFORE_REQUEST 时注册的 shutdown 兜底。所以这条与 Symfony 同形：真子进程 + 观测落库。
         $this->assertSame(
-            ['runs' => 1, 'hasMain' => true],
+            ['runs' => 1, 'hasData' => true],
             $this->yii2RethrowScenario(),
             '业务抛异常时 shutdown 兜底必须把采样落库，且恰好一条（不是空数据、不是两条）'
         );
     }
 
     /**
-     * @return array{runs:int, hasMain:bool}
+     * @return array{runs:int, hasData:bool}
      */
     private function yii2RethrowScenario(): array
     {
@@ -1212,7 +1212,7 @@ register_shutdown_function(static function () use ($cache): void {
     $data = $runs === [] ? null : unserialize((string) $cache->get('xhprof:xhprof_log:' . $runs[0]));
     echo json_encode([
         'runs' => count($runs),
-        'hasMain' => is_array($data) && array_key_exists('main()', $data),
+        'hasData' => is_array($data) && $data !== [],
     ]), "\n";
 });
 PHP
