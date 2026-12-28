@@ -367,6 +367,52 @@ class XhprofDisplayTest extends TestCase
         self::assertStringContainsString('按 ', $html);
     }
 
+    /**
+     * request_log 字段被写成数组/非数值时单跑页元数据区不能 TypeError（被入口 catch 成 503），
+     * 逐字段回退为空，报告正文照常渲染。
+     */
+    #[Test]
+    public function fullReportToleratesMalformedRequestMetadata(): void
+    {
+        $runId = 'a1a1a1a1a1a1a1a1';
+        $this->cache->set('xhprof:request_log:' . $runId, json_encode([
+            'request_uri' => ['/bad'],
+            'method' => ['GET'],
+            'wt' => 1.0,
+            'mu' => 1.0,
+            'ip' => ['6.6.6.6'],
+            'create_time' => ['not-a-time'],
+        ]));
+        $this->useRequest(new FakeRequest(
+            ['run' => $runId, 'all' => 1],
+            ['uri' => '/xhprof']
+        ));
+
+        $previous = error_reporting(E_ALL);
+        set_error_handler(static function (int $errno, string $errstr): bool {
+            if (!(error_reporting() & $errno)) {
+                return false;
+            }
+            throw new \ErrorException($errstr, 0, $errno);
+        });
+        try {
+            $html = XhprofDisplay::profiler_single_run_report(
+                ['run' => $runId, 'all' => 1],
+                $this->sampleRunData(),
+                'desc',
+                null,
+                'wt',
+                $runId
+            );
+        } finally {
+            restore_error_handler();
+            error_reporting($previous);
+        }
+
+        self::assertStringContainsString('main()', $html);
+        self::assertStringContainsString('foo()', $html);
+    }
+
     #[Test]
     public function symbolReportRendersParentChildSections(): void
     {
@@ -404,6 +450,36 @@ class XhprofDisplayTest extends TestCase
             "/type='Parent' metric='wt'[^>]*>40,000<\/td>/",
             $html
         );
+    }
+
+    /**
+     * 函数名含非法 UTF-8 字节时 json_encode 返回 false，原先会输出
+     * `var func_name = ;` 打断内联脚本；必须替换成 U+FFFD 保持 JS 合法。
+     */
+    #[Test]
+    public function symbolReportSubstitutesInvalidUtf8FunctionNameInInlineJs(): void
+    {
+        $runId = 'a1a1a1a1a1a1a1a1';
+        $badSymbol = "bad\xFFname";
+        $data = [
+            'main()' => ['ct' => 1, 'wt' => 100, 'mu' => 10],
+            'main()==>' . $badSymbol => ['ct' => 1, 'wt' => 100, 'mu' => 10],
+        ];
+        $this->useRequest(new FakeRequest(
+            ['run' => $runId, 'all' => 1, 'symbol' => $badSymbol],
+            ['uri' => '/xhprof']
+        ));
+
+        $html = XhprofDisplay::profiler_single_run_report(
+            ['run' => $runId, 'all' => 1, 'symbol' => $badSymbol],
+            $data,
+            'desc',
+            $badSymbol,
+            'wt',
+            $runId
+        );
+
+        self::assertStringContainsString('var func_name = "bad\\ufffdname";', $html);
     }
 
     /**
@@ -504,6 +580,59 @@ class XhprofDisplayTest extends TestCase
         self::assertStringContainsString('>N/A<', $html, 'ct=0 的均值格走词表（common.na）');
         self::assertStringContainsString('>源码</a>', $html, 'source 链接文案走词表（sym.source）');
         self::assertStringNotContainsString('>source</a>', $html);
+    }
+
+    /**
+     * samples-only 采集（display_calls=false）的 diff 符号页没有 ct 键：AVG 行读 ct
+     * 不能立 Undefined array key warning（两侧都缺）。
+     */
+    #[Test]
+    public function diffSymbolReportToleratesSamplesOnlyRunsWithoutCalls(): void
+    {
+        XhprofDisplay::set_render_state([
+            'sort_col' => 'samples',
+            'diff_mode' => true,
+            'display_calls' => false,
+        ]);
+        $this->useRequest(new FakeRequest(
+            ['run1' => 'r1', 'run2' => 'r2', 'symbol' => 'foo()', 'all' => 1],
+            ['uri' => '/xhprof']
+        ));
+        $run1 = [
+            'main()' => ['samples' => 100],
+            'main()==>foo()' => ['samples' => 40],
+        ];
+        $run2 = [
+            'main()' => ['samples' => 120],
+            'main()==>foo()' => ['samples' => 60],
+        ];
+
+        $previous = error_reporting(E_ALL);
+        set_error_handler(static function (int $errno, string $errstr): bool {
+            if (!(error_reporting() & $errno)) {
+                return false;
+            }
+            throw new \ErrorException($errstr, 0, $errno);
+        });
+        try {
+            $html = XhprofDisplay::profiler_diff_report(
+                ['run1' => 'r1', 'run2' => 'r2', 'symbol' => 'foo()', 'all' => 1],
+                $run1,
+                'd1',
+                $run2,
+                'd2',
+                'foo()',
+                'samples',
+                'r1',
+                'r2'
+            );
+        } finally {
+            restore_error_handler();
+            error_reporting($previous);
+        }
+
+        self::assertStringContainsString('foo()', $html);
+        self::assertStringContainsString('>N/A<', $html, '无 ct 的样本模式 AVG 走 N/A');
     }
 
     /**

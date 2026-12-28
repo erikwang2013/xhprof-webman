@@ -424,6 +424,79 @@ class XhprofLibTest extends TestCase
     }
 
     /**
+     * 坏 run 缺 main()：valid_run 应报错返回 false，不能先立 Undefined array key warning
+     * （聚合路径对每条 run 都调它，严格宿主下 warning 升异常会打断整页）。
+     */
+    #[Test]
+    public function validRunRejectsMissingMainWithoutUndefinedKeyWarning(): void
+    {
+        $previous = error_reporting(E_ALL);
+        set_error_handler(static function (int $errno, string $errstr): bool {
+            if (!(error_reporting() & $errno)) {
+                return false;
+            }
+            throw new \ErrorException($errstr, 0, $errno);
+        });
+        try {
+            $valid = XhprofLib::xhprof_valid_run('a1a1a1a1a1a1a1a1', ['foo()' => ['wt' => 1]]);
+        } finally {
+            restore_error_handler();
+            error_reporting($previous);
+        }
+
+        self::assertFalse($valid);
+        self::assertStringContainsString('main() missing in raw data', $this->logger->errors[0] ?? '');
+    }
+
+    /**
+     * 坏边缺指标键时各计算路径按 0 处理：不立 Undefined array key warning，
+     * 也不因一条坏边否掉整份 run 或产出 NaN。
+     */
+    #[Test]
+    public function missingEdgeMetricsAreTreatedAsZeroWithoutWarning(): void
+    {
+        $raw = [
+            'main()' => ['ct' => 1, 'wt' => 100, 'mu' => 10],
+            'main()==>foo()' => ['ct' => 1, 'wt' => 40],
+            'main()==>bar()' => ['ct' => 1],
+        ];
+        $this->cache->set('xhprof:xhprof_log:a1a1a1a1a1a1a1a1', serialize($raw));
+
+        $previous = error_reporting(E_ALL);
+        set_error_handler(static function (int $errno, string $errstr): bool {
+            if (!(error_reporting() & $errno)) {
+                return false;
+            }
+            throw new \ErrorException($errstr, 0, $errno);
+        });
+        try {
+            $valid = XhprofLib::xhprof_valid_run('a1a1a1a1a1a1a1a1', $raw);
+            $inclusive = XhprofLib::xhprof_compute_inclusive_times($raw);
+            $totals = null;
+            $flat = XhprofLib::xhprof_compute_flat_info($raw, $totals);
+            $diff = XhprofLib::xhprof_compute_diff($raw, $raw);
+            $agg = XhprofLib::xhprof_aggregate_runs(['a1a1a1a1a1a1a1a1'], [], 'xhprof_foo');
+        } finally {
+            restore_error_handler();
+            error_reporting($previous);
+        }
+
+        self::assertTrue($valid, '缺指标键的坏边按 0 处理，不因警告/空值否掉整份 run');
+        self::assertSame(0, $inclusive['foo()']['mu']);
+        self::assertSame(0, $inclusive['bar()']['wt']);
+        self::assertSame(100, $totals['wt']);
+        self::assertSame(10, $totals['mu']);
+        self::assertSame(60, $flat['main()']['excl_wt']);
+        self::assertEquals(0, $diff['main()']['wt']);
+        self::assertEquals(0, $diff['main()==>foo()']['mu']);
+        self::assertEquals(0, $diff['main()==>bar()']['wt']);
+        self::assertSame([], $agg['bad_runs']);
+        self::assertEquals(100, $agg['raw']['main()']['wt']);
+        self::assertEquals(0, $agg['raw']['main()==>foo()']['mu']);
+        self::assertEquals(0, $agg['raw']['main()==>bar()']['wt']);
+    }
+
+    /**
      * 报告页内部链接：当前路径 + 合并后的查询串，且必须是**相对** URL。
      *
      * 三件事一起钉住：鉴权与语言参数要跟着走（否则点一下 403 / 语言复位）、

@@ -134,6 +134,24 @@ class MissingExtensionParityTest extends TestCase
     }
 
     /**
+     * 首次 available() 时 logger 还没 bootstrap（null）不能把「已告警」置位：
+     * 否则接上 logger 后本进程永远不再补告警，运维看不到缺扩展。
+     */
+    #[Test]
+    public function missingExtensionWarningIsDeferredUntilALoggerIsAvailable(): void
+    {
+        $out = $this->probe($this->runDriver('guard-logger'));
+
+        $this->assertMissingRedisEnvironment($out);
+        $row = $out['guard_logger'];
+        $this->assertFalse($row['first'], '缺 redis 时 available() 必须为 false（且无 logger 不告警）');
+        $this->assertFalse($row['second']);
+        $this->assertFalse($row['third']);
+        $this->assertCount(1, $row['warnings'], '接上 logger 后应补告警，且仍只告一次');
+        $this->assertStringContainsString('redis扩展未安装，性能采样已跳过', $row['warnings'][0]);
+    }
+
+    /**
      * 另一个环境：**两个扩展都没有**（`php -n`，一个扩展也不加载）。
      *
      * 这条覆盖 SamplingGuard 里 `!extension_loaded('xhprof')` 那半边，以及「缺哪个说哪个」
@@ -309,6 +327,30 @@ $GLOBALS['warn_once_hold'] = false;
 $out = [];
 
 $out['__env__'] = ['xhprof' => extension_loaded('xhprof'), 'redis' => extension_loaded('redis')];
+
+if ($mode === 'guard-logger') {
+    // 未 bootstrap（logger=null）时调用 available()：这一次没写成日志，不能把「已告警」置位；
+    // 接上 logger 后应补告警且本进程只告一次。必须跑在正控之前（正控会 bootstrap 一个 logger）。
+    $first = \ErikWang2013\Xhprof\Core\SamplingGuard::available();
+    $logger = new \ErikWang2013\Xhprof\Tests\Fixtures\FakeLogger();
+    \ErikWang2013\Xhprof\Core\Xhprof::bootstrap(
+        new \ErikWang2013\Xhprof\Tests\Fixtures\FakeRequest(),
+        new \ErikWang2013\Xhprof\Tests\Fixtures\FakeResponse(),
+        new \ErikWang2013\Xhprof\Tests\Fixtures\FakeConfig(['xhprof' => ['enable' => true]]),
+        new \ErikWang2013\Xhprof\Tests\Fixtures\FakeCache(),
+        $logger
+    );
+    $second = \ErikWang2013\Xhprof\Core\SamplingGuard::available();
+    $third = \ErikWang2013\Xhprof\Core\SamplingGuard::available();
+    $out['guard_logger'] = [
+        'first' => $first,
+        'second' => $second,
+        'third' => $third,
+        'warnings' => $logger->errors,
+    ];
+    fwrite(STDOUT, "\n<<<XHPROF_JSON>>>" . json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "<<<XHPROF_END>>>\n");
+    exit(0);
+}
 
 $runs = static function (): int {
     $cache = \ErikWang2013\Xhprof\Core\Xhprof::getCache();

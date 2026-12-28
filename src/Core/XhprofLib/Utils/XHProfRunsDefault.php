@@ -319,6 +319,11 @@ class XHProfRunsDefault implements XHProfRuns
             if (!is_array($request_arr)) continue;
             $wt = (float) ($request_arr['wt'] ?? 0);
             $mu = (float) ($request_arr['mu'] ?? 0);
+            // 坏行（缺键或字段是数组等非串值）按空串展示，不能直接 (string) 强转：
+            // 数组会触发 Array to string conversion，缺键会触发 Undefined array key。
+            $method = is_string($request_arr['method'] ?? null) ? $request_arr['method'] : '';
+            $request_uri = is_string($request_arr['request_uri'] ?? null) ? $request_arr['request_uri'] : '';
+            $ip = is_string($request_arr['ip'] ?? null) ? $request_arr['ip'] : '';
             $wtClass = $wt > Xhprof::$view_wtred ? 'xp-wt-warn' : '';
             $tr = '<tr>'
                 // 复选框列（对比入口）。value 是 run_id；$run_id 已在上面过了
@@ -328,19 +333,19 @@ class XHProfRunsDefault implements XHProfRuns
                 . '<td><input type="checkbox" class="xp-run-cb" value="' . $run_id
                 . '" data-create-time="' . (int) ($request_arr['create_time'] ?? 0)
                 . '" aria-label="' . I18n::plain('runs.selectRow') . '"></td>'
-                . '<td>' . htmlspecialchars((string) $request_arr['method']) . '</td>'
+                . '<td>' . htmlspecialchars($method) . '</td>'
                 // 不带 `all=1`：列表页点进任一 run 默认渲染「前 100 + 显示全部」，
                 // 而不是把整个函数表一次性铺出来（1 万函数实测 6.5MB HTML），
                 // `all=1` 时标题里的「显示全部」链接也一并消失（full_report 的 limit 判定）。
                 . '<td><a href="' . XhprofLib::report_url(array(
                     'run' => $run_id,
                     'source' => $source,
-                    'requrl' => (string) $request_arr['request_uri'],
-                )) . '">' . htmlspecialchars((string) $request_arr['request_uri']) . '</a></td>'
+                    'requrl' => $request_uri,
+                )) . '">' . htmlspecialchars($request_uri) . '</a></td>'
                 . '<td>' . date('Y-m-d H:i:s', (int) ($request_arr['create_time'] ?? 0)) . '</td>'
                 . '<td class="' . trim($wtClass) . '">' . $wt . '</td>'
                 . '<td>' . $mu . '</td>'
-                . '<td>' . htmlspecialchars((string) $request_arr['ip']) . '</td>'
+                . '<td>' . htmlspecialchars($ip) . '</td>'
                 . '</tr>';
             $table_html .= $tr;
         }
@@ -475,8 +480,8 @@ class XHProfRunsDefault implements XHProfRuns
             if (!$res) continue;
             $request_arr = json_decode($res, true);
             if (!is_array($request_arr)) continue;
-            if (!array_key_exists('request_uri', $request_arr)) continue;
-            if ((string) $request_arr['request_uri'] !== $uri) continue;
+            $requestUri = $request_arr['request_uri'] ?? null;
+            if (!is_string($requestUri) || $requestUri !== $uri) continue;
             if ((int) ($request_arr['create_time'] ?? 0) >= $beforeTime) continue;
             return $run_id;
         }

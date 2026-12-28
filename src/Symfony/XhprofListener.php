@@ -99,7 +99,8 @@ class XhprofListener implements EventSubscriberInterface
         // 尾斜杠必须归一化掉再拼 '/'：配置写成 '/xhprof-assets/'（很自然的手滑）时，
         // 旧写法拼出 '/xhprof-assets//'，任何真实的资源 URL 都不匹配，短路永不命中
         // ——请求落回下面的采样分支。Slim/WordPress/Yii3/Joomla 四家都是这么归一化的。
-        $assetsUrl = rtrim((string) $this->config->get('xhprof.assets_url', '/xhprof-assets'), '/');
+        $assetsUrl = $this->config->get('xhprof.assets_url', '/xhprof-assets');
+        $assetsUrl = is_string($assetsUrl) ? rtrim($assetsUrl, '/') : '';
         if ($assetsUrl !== '' && str_starts_with($this->pathOf($uri), $assetsUrl . '/')) {
             $served = StaticController::serve($req, $res)->send();
             if ($served instanceof Response) {

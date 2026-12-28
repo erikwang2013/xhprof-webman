@@ -1035,6 +1035,48 @@ class XHProfRunsDefaultTest extends TestCase
         self::assertSame('aaa0000000000001', XHProfRunsDefault::findPreviousRunForUri('http://x/target', 1000));
     }
 
+    /**
+     * request_log 是坏行（缺字段或字段是数组等非串值）时列表/概览/同 URL 查询都要容忍：
+     * 不能立 Undefined array key / Array to string conversion warning；坏行按空串展示、不丢弃。
+     */
+    #[Test]
+    public function malformedRequestLogRowsAreRenderedWithoutWarnings(): void
+    {
+        // lPush 头插：先推的 aaa 在尾部（旧），后推的 bbb 在头部（新）
+        $this->cache->lPush('xhprof:run_id', 'aaa0000000000001');
+        $this->cache->set('xhprof:request_log:aaa0000000000001', json_encode(['wt' => 1.0]));
+        $this->cache->lPush('xhprof:run_id', 'bbb0000000000002');
+        $this->cache->set('xhprof:request_log:bbb0000000000002', json_encode([
+            'request_uri' => ['/bad'],
+            'method' => ['GET'],
+            'wt' => 1.0,
+            'mu' => 1.0,
+            'ip' => ['1.1.1.1'],
+            'create_time' => 300,
+        ]));
+
+        $previous = error_reporting(E_ALL);
+        set_error_handler(static function (int $errno, string $errstr): bool {
+            if (!(error_reporting() & $errno)) {
+                return false;
+            }
+            throw new \ErrorException($errstr, 0, $errno);
+        });
+        try {
+            $html = XHProfRunsDefault::list_runs();
+            $overview = XHProfRunsDefault::runsOverview();
+            $prev = XHProfRunsDefault::findPreviousRunForUri('http://x/target', 9999999999);
+        } finally {
+            restore_error_handler();
+            error_reporting($previous);
+        }
+
+        self::assertStringContainsString('value="aaa0000000000001"', $html, '缺字段的坏行也要留在列表里');
+        self::assertStringContainsString('value="bbb0000000000002"', $html, '字段是数组的坏行也要留在列表里');
+        self::assertSame(2, $overview['count']);
+        self::assertNull($prev, '坏字段不该被当成匹配的 request_uri');
+    }
+
     // ------------------------------------------------------------------
     // CLI 采样（sample_cli）
     // ------------------------------------------------------------------

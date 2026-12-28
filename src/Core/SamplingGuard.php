@@ -53,14 +53,18 @@ final class SamplingGuard
         if (self::$warned) {
             return;
         }
-        self::$warned = true;
 
         $logger = Xhprof::getLogger();
+        // logger 还没 bootstrap（null）时不置位：这一次没写成，等接上 logger 再补告警。
+        if ($logger === null) {
+            return;
+        }
+        self::$warned = true;
         if (!extension_loaded('xhprof')) {
-            $logger?->error('xhprof扩展未安装，性能采样已跳过');
+            $logger->error('xhprof扩展未安装，性能采样已跳过');
         }
         if (!extension_loaded('redis')) {
-            $logger?->error('redis扩展未安装，性能采样已跳过');
+            $logger->error('redis扩展未安装，性能采样已跳过');
         }
     }
 }
