@@ -28,7 +28,7 @@ Api kecil yang sama juga menjadi ikon situs, ikon merek di kiri atas, dan ikon p
 
 ## Persyaratan
 
-- PHP >= 8.0
+- PHP >= 8.0 (CI mencakup 8.0–8.6)
 - ekstensi xhprof
 - ekstensi redis
 - server Redis
@@ -183,7 +183,9 @@ return [
 
 **2. Halaman report dan aset statis** — **tidak perlu controller atau pendaftaran route**: sebelum profiling dimulai middleware memeriksa path request: kecocokan pada path report `/xhprof` langsung mengembalikan halaman report, dan kecocokan pada path aset (prefiks dibaca dari opsi `assets_url`, default `/xhprof-assets`) langsung mengembalikan aset statisnya.
 
-**3. Konfigurasi** — Salin `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` ke `config/xhprof.php` proyek.
+**3. Konfigurasi** — Salin `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` ke `config/xhprof.php` proyek. Adapter mengakses Redis lewat `Cache::store('redis')` dari ThinkPHP, jadi tambahkan juga store `redis` di `config/cache.php` bagian `stores` (`'type' => 'redis'`, host/port sesuai lingkungan Anda); proyek ThinkPHP 8 yang bersih secara default hanya punya store `file`, dan tanpanya plugin diam-diam melewati penyimpanan.
+
+**Terverifikasi**: setelah tiga langkah di atas pada proyek ThinkPHP 8.1.4 yang bersih, `php think service:discover` keluar dengan kode 0, request bisnis tersimpan dan halaman report `/xhprof` berjalan, tanpa bentrok dengan fungsi helper global framework.
 
 ---
 
@@ -645,9 +647,11 @@ src/<Fw>/
 | Perilaku adapter dan wiring kelas entri | `tests/Unit/Adapter/*Test.php`: aktif → tersimpan / nonaktif → tidak tersimpan / exception bisnis → tetap tersimpan lewat `finally` |
 | Kedua belas framework berbagi satu set key konfigurasi | tes paritas konfigurasi (set key, bukan byte per byte; komentar boleh berbeda) |
 | Kedua README saling mencerminkan | tes paritas README: membandingkan urutan judul `##` / `###` dan jumlah blok kode |
-| Metode yang dipanggil adapter benar-benar ada | loop verifikasi `tools/contracts/` (job CI tersendiri, **tiga leg**: leg utama memasang paket terbaru tiap framework, proyek terpisah `tools/contracts/legacy-symfony64` menjalankan case Symfony yang sama terhadap 6.4, dan leg ketiga, `tools/contracts/legacy-symfony8`, menjalankan Symfony 8.1 + Laravel 13 (PHP 8.5)): memasang paket framework asli (`drupal/core` asli untuk Drupal, dua paket rilis CMS asli untuk Joomla) dan memastikan lewat reflection bahwa setiap metode / konstanta / fungsi global ada **untuk sepuluh framework yang masuk loop** (Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP); PHP murni / Hyperf tidak masuk loop, masing-masing dengan alasan berbeda — lihat di bawah |
+| Metode yang dipanggil adapter benar-benar ada | loop verifikasi `tools/contracts/` (job CI tersendiri, **tiga leg**: leg utama memasang paket terbaru tiap framework, proyek terpisah `tools/contracts/legacy-symfony64` menjalankan case Symfony yang sama terhadap 6.4, dan leg ketiga, `tools/contracts/legacy-symfony8`, menjalankan Symfony 8.1 + Laravel 13 (PHP 8.6)): memasang paket framework asli (`drupal/core` asli untuk Drupal, dua paket rilis CMS asli untuk Joomla) dan memastikan lewat reflection bahwa setiap metode / konstanta / fungsi global ada **untuk sepuluh framework yang masuk loop** (Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP); PHP murni / Hyperf tidak masuk loop, masing-masing dengan alasan berbeda — lihat di bawah |
 | Semantik adapter | Loop yang sama menginstansiasi objek request dan response asli lalu menjalankan adapter-nya, dengan dua invarian: `uri()` tidak membawa scheme/host, dan `withHeaders()` tetap berlaku setelah `file()`. Jumlah SKIP loop adalah konstanta beku (2 di leg utama, 0 di leg 6.4, 0 di leg 8) dan keduanya ada di Joomla: jalur baca asli `#__extensions.params` dan bentuk installer, keduanya butuh database atau installer untuk dijalankan; selain itu setiap case punya batas bawah jumlah asersi yang dibekukan per leg (mencegah penyusutan lewat penyuntingan: early return atau pembungkusan kondisional yang menjalankan lebih sedikit asersi padahal statusnya tetap PASS akan merah) |
 
+
+**Baseline tes**: PHPUnit menjalankan 1216 tests pada PHP 8.5.6 dan PHP 8.6.1, phpstan tidak melaporkan error; matriks tes CI mencakup 8.2–8.6, sedangkan lint dan smoke PHP 8.0 mencakup 8.0–8.6.
 
 **Tidak diverifikasi otomatis (jangan baca ini sebagai «semuanya sudah tercakup»)**
 
@@ -686,7 +690,7 @@ Kalau Drupal dipasang di bawah subdirektori (misalnya `/sites/app/xhprof`), penj
 
 **Kompatibilitas Symfony 6.4**
 
-Kompatibilitas Symfony 6.4 sudah diukur (dari situlah dua over-fit yang tak terlihat di 7.4 diperbaiki: properti `Request` tidak membawa deklarasi tipe native di 6.4, dan charset yang ditambahkan `prepare()` berbeda huruf besar-kecilnya). **Ketiga leg berjalan di CI**: leg utama 7.x, proyek terpisah `tools/contracts/legacy-symfony64`, yang menjalankan file case yang sama tanpa menyalinnya, dan leg `tools/contracts/legacy-symfony8` (Symfony 8.1 + Laravel 13, PHP 8.5) — dan ketiganya juga ada di gate tag.
+Kompatibilitas Symfony 6.4 sudah diukur (dari situlah dua over-fit yang tak terlihat di 7.4 diperbaiki: properti `Request` tidak membawa deklarasi tipe native di 6.4, dan charset yang ditambahkan `prepare()` berbeda huruf besar-kecilnya). **Ketiga leg berjalan di CI**: leg utama 7.x, proyek terpisah `tools/contracts/legacy-symfony64`, yang menjalankan file case yang sama tanpa menyalinnya, dan leg `tools/contracts/legacy-symfony8` (Symfony 8.1 + Laravel 13, PHP 8.6) — dan ketiganya juga ada di gate tag.
 
 ---
 

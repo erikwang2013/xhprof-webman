@@ -24,7 +24,7 @@ The same little flame is also the report page's site icon, the top-left brand ic
 
 ## Requirements
 
-- PHP >= 8.0
+- PHP >= 8.0 (CI covers 8.0–8.6)
 - xhprof extension
 - redis extension
 - Redis server
@@ -179,7 +179,9 @@ return [
 
 **2. Report page and static assets** — **no controller or route registration needed**: before sampling starts the middleware inspects the request path; a hit on the report path `/xhprof` returns the report page, and a hit on the asset path (prefix read from the `assets_url` option, default `/xhprof-assets`) serves the static asset directly.
 
-**3. Configuration** — Copy `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` to project `config/xhprof.php`.
+**3. Configuration** — Copy `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` to project `config/xhprof.php`. The adapter reaches Redis through ThinkPHP's `Cache::store('redis')`, so you also need a `redis` store in `config/cache.php` under `stores` (`'type' => 'redis'`, host/port for your environment); a clean ThinkPHP 8 project only ships a `file` store, and without it the plugin silently skips saving.
+
+**Verified**: after following the three steps above in a clean ThinkPHP 8.1.4 project, `php think service:discover` exits 0, business requests are saved and the `/xhprof` report page works, with no conflict with the framework's global helper functions.
 
 ---
 
@@ -641,9 +643,11 @@ src/<Fw>/
 | Adapter and entry-wiring behaviour | `tests/Unit/Adapter/*Test.php`: enabled → saved / disabled → not saved / business exception → still saved via `finally` |
 | All twelve frameworks share one config key set | config parity test (key sets, not byte-for-byte; comments may differ) |
 | The two READMEs mirror each other | README parity test: compares the `##` / `###` heading sequence and the number of code blocks |
-| Every method the adapter calls really exists | `tools/contracts/` verification loop (its own CI job, **three legs**: the main leg installs each framework's latest packages, the separate `tools/contracts/legacy-symfony64` project runs the same Symfony case against 6.4, and the third one, `tools/contracts/legacy-symfony8`, runs Symfony 8.1 + Laravel 13 on PHP 8.5): it installs real framework packages (real `drupal/core` for Drupal, two real CMS release packages for Joomla) and asserts via reflection that every method / constant / global function exists **for the ten frameworks in the loop** (Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP); native PHP / Hyperf are not in the loop, for different reasons each — see below |
+| Every method the adapter calls really exists | `tools/contracts/` verification loop (its own CI job, **three legs**: the main leg installs each framework's latest packages, the separate `tools/contracts/legacy-symfony64` project runs the same Symfony case against 6.4, and the third one, `tools/contracts/legacy-symfony8`, runs Symfony 8.1 + Laravel 13 on PHP 8.6): it installs real framework packages (real `drupal/core` for Drupal, two real CMS release packages for Joomla) and asserts via reflection that every method / constant / global function exists **for the ten frameworks in the loop** (Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP); native PHP / Hyperf are not in the loop, for different reasons each — see below |
 | Adapter semantics are correct | The same loop instantiates real request and response objects and runs the adapters, including two invariants: `uri()` carries no scheme/host, and `withHeaders()` still applies after `file()`. The loop's SKIP count is a frozen constant (2 on the main leg, 0 on the 6.4 leg, 0 on the 8 leg) and both skips sit in Joomla: the real read path of `#__extensions.params` and the installer shape, each of which needs a database or an installer to run; each case additionally has a per-leg frozen assertion-count floor (guards editorial shrinkage: an early return or a conditional wrap that runs fewer assertions while status stays PASS goes red) |
 
+
+**Test baseline**: PHPUnit's 1216 tests pass on PHP 8.5.6 and PHP 8.6.1, phpstan reports no errors; the CI test matrix covers 8.2–8.6, lint and the PHP 8.0 smoke check cover 8.0–8.6.
 
 **Not automatically verified (do not read this as "everything is covered")**
 
@@ -682,7 +686,7 @@ When Drupal is installed under a subdirectory (e.g. `/sites/app/xhprof`), the pa
 
 **Symfony 6.4 compatibility**
 
-Symfony 6.4 compatibility has been measured (which is how two over-fits invisible on 7.4 were fixed: `Request` properties carry no native type declaration on 6.4, and the charset added by `prepare()` differs in case). **All legs run in CI**: the main 7.x leg, the separate `tools/contracts/legacy-symfony64` project, which runs the same case file without copying it, and the `tools/contracts/legacy-symfony8` leg (Symfony 8.1 + Laravel 13, PHP 8.5) — and all of them are in the tag gate as well.
+Symfony 6.4 compatibility has been measured (which is how two over-fits invisible on 7.4 were fixed: `Request` properties carry no native type declaration on 6.4, and the charset added by `prepare()` differs in case). **All legs run in CI**: the main 7.x leg, the separate `tools/contracts/legacy-symfony64` project, which runs the same case file without copying it, and the `tools/contracts/legacy-symfony8` leg (Symfony 8.1 + Laravel 13, PHP 8.6) — and all of them are in the tag gate as well.
 
 ---
 

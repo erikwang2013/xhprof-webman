@@ -28,7 +28,7 @@
 
 ## 环境要求
 
-- PHP >= 8.0
+- PHP >= 8.0（CI 覆盖 8.0–8.6）
 - xhprof 扩展
 - redis 扩展
 - Redis 服务
@@ -183,7 +183,9 @@ return [
 
 **2. 报告页与静态资源** — **无需注册控制器与路由**：中间件在采样开始前判断请求路径，命中报告路径 `/xhprof` 直接输出报告页并返回，命中资源路径（前缀从配置项 `assets_url` 读，默认 `/xhprof-assets`）直接输出静态资源。
 
-**3. 配置** — 复制 `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` 到项目 `config/xhprof.php`。
+**3. 配置** — 复制 `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` 到项目 `config/xhprof.php`。适配器通过 ThinkPHP 的 `Cache::store('redis')` 访问 Redis，还需在 `config/cache.php` 的 `stores` 里补一个 `redis` store（`'type' => 'redis'`，host/port 按实际环境）；干净的 ThinkPHP 8 项目默认只有 `file` store，缺了它插件会静默跳过落库。
+
+**已验证**：在干净的 ThinkPHP 8.1.4 项目中按上述三步接入后，`php think service:discover` 退出码 0，业务请求落库与 `/xhprof` 报告页均正常，且不与框架的全局助手函数冲突。
 
 ---
 
@@ -645,9 +647,11 @@ src/<Fw>/
 | 适配器与入口接线的行为 | `tests/Unit/Adapter/*Test.php`：enable 落库 / disable 不落库 / 业务抛异常时 `finally` 仍落库 |
 | 十二个框架的配置 key 集一致 | 配置一致性测试（不逐字节比对，注释可不同） |
 | 两份 README 逐段镜像 | README 一致性测试：比对 `##` / `###` 标题序列与代码块数量 |
-| 适配器调用的方法真实存在 | `tools/contracts/` 验证环（独立 CI job，**三条腿**：主腿装各框架最新包，独立的 `tools/contracts/legacy-symfony64` 项目用同一份 Symfony case 跑 6.4，第三条 `tools/contracts/legacy-symfony8` 跑 Symfony 8.1 + Laravel 13（PHP 8.5））：装真实框架包（Drupal 用真 `drupal/core`，Joomla 用两个真实 CMS 发布包），对**已入环的 10 个框架**（Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP）用反射断言每个方法 / 常量 / 全局函数存在；原生 PHP / Hyperf 未入环，原因各不相同，见下 |
+| 适配器调用的方法真实存在 | `tools/contracts/` 验证环（独立 CI job，**三条腿**：主腿装各框架最新包，独立的 `tools/contracts/legacy-symfony64` 项目用同一份 Symfony case 跑 6.4，第三条 `tools/contracts/legacy-symfony8` 跑 Symfony 8.1 + Laravel 13（PHP 8.6））：装真实框架包（Drupal 用真 `drupal/core`，Joomla 用两个真实 CMS 发布包），对**已入环的 10 个框架**（Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP）用反射断言每个方法 / 常量 / 全局函数存在；原生 PHP / Hyperf 未入环，原因各不相同，见下 |
 | 适配器语义正确 | 同一验证环用真实类实例化请求与响应后跑适配器，含两条不变量：`uri()` 不含 scheme/host、`file()` 之后 `withHeaders()` 仍生效。环的 SKIP 总数是冻结常量（主腿 2、6.4 腿 0、8 腿 0），两条都在 Joomla：`#__extensions.params` 的真实读取路径、安装器形态，都需要数据库/安装器才能跑；每个 case 的断言数另有逐腿冻结下限（防编辑型缩水：早退/条件包裹把断言跑少而 status 仍 PASS 时红） |
 
+
+**测试基线**：PHPUnit 1216 tests 在 PHP 8.5.6 与 PHP 8.6.1 上全绿，phpstan 无错误；CI 测试矩阵 8.2–8.6，lint 与 PHP 8.0 冒烟覆盖 8.0–8.6。
 
 **未自动化验证的（不要当成已验过）**
 
@@ -686,7 +690,7 @@ Drupal 装在子目录（如 `/sites/app/xhprof`）时，路径守卫匹配不�
 
 **Symfony 6.4 兼容性**
 
-Symfony 6.4 的兼容性是实测过的（并因此修掉了两处在 7.4 上看不出的过度拟合：`Request` 属性在 6.4 无原生类型声明、`prepare()` 补的 charset 大小写不同）。**所有腿都进 CI**：主腿 7.x、独立的 `tools/contracts/legacy-symfony64` 项目（跑同一份 case，不复制）以及第三条 `tools/contracts/legacy-symfony8` 腿（Symfony 8.1 + Laravel 13，PHP 8.5）——全部都进 tag 门禁。
+Symfony 6.4 的兼容性是实测过的（并因此修掉了两处在 7.4 上看不出的过度拟合：`Request` 属性在 6.4 无原生类型声明、`prepare()` 补的 charset 大小写不同）。**所有腿都进 CI**：主腿 7.x、独立的 `tools/contracts/legacy-symfony64` 项目（跑同一份 case，不复制）以及第三条 `tools/contracts/legacy-symfony8` 腿（Symfony 8.1 + Laravel 13，PHP 8.6）——全部都进 tag 门禁。
 
 ---
 

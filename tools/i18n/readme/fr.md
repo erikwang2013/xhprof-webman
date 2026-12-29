@@ -24,7 +24,7 @@ La même petite flamme sert aussi d'icône de site, d'icône de marque en haut �
 
 ## Prérequis
 
-- PHP >= 8.0
+- PHP >= 8.0 (CI couvre 8.0–8.6)
 - extension xhprof
 - extension redis
 - serveur Redis
@@ -179,7 +179,9 @@ return [
 
 **2. Page de rapport et ressources statiques** — **aucun contrôleur ni route à enregistrer** : avant le début du profilage, le middleware inspecte le chemin de la requête : une correspondance sur le chemin de rapport `/xhprof` renvoie aussitôt la page de rapport, et une correspondance sur le chemin des ressources (préfixe lu depuis l'option `assets_url`, par défaut `/xhprof-assets`) renvoie directement la ressource statique.
 
-**3. Configuration** — copiez `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` vers `config/xhprof.php` du projet.
+**3. Configuration** — copiez `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` vers `config/xhprof.php` du projet. L'adaptateur accède à Redis via `Cache::store('redis')` de ThinkPHP : il faut donc aussi déclarer un store `redis` dans `config/cache.php` sous `stores` (`'type' => 'redis'`, hôte/port selon votre environnement). Un projet ThinkPHP 8 propre ne contient qu'un store `file` par défaut ; sans le store `redis`, le plugin ignore silencieusement l'enregistrement des runs.
+
+**Vérifié** : après les trois étapes ci-dessus dans un projet ThinkPHP 8.1.4 propre, `php think service:discover` se termine avec le code 0, les requêtes métier sont enregistrées et la page de rapport `/xhprof` fonctionne, sans conflit avec les fonctions d'aide globales du framework.
 
 ---
 
@@ -641,9 +643,11 @@ src/<Fw>/
 | Comportement des adaptateurs et du câblage des entrées | `tests/Unit/Adapter/*Test.php` : activé → enregistré / désactivé → non enregistré / exception métier → enregistré tout de même via `finally` |
 | Les douze frameworks partagent un même jeu de clés de configuration | test de parité de configuration (jeux de clés, pas octet par octet ; les commentaires peuvent différer) |
 | Les deux README se correspondent | test de parité des README : compare la séquence de titres `##` / `###` et le nombre de blocs de code |
-| Les méthodes appelées par les adaptateurs existent réellement | boucle de vérification `tools/contracts/` (job CI dédié, **trois jambes** : la jambe principale installe les paquets les plus récents de chaque framework, le projet séparé `tools/contracts/legacy-symfony64` exécute le même cas Symfony contre 6.4, et la troisième, `tools/contracts/legacy-symfony8`, exécute Symfony 8.1 + Laravel 13 sur PHP 8.5) : elle installe de vrais paquets de framework (un vrai `drupal/core` pour Drupal, deux vrais paquets de version du CMS pour Joomla) et vérifie par réflexion que chaque méthode / constante / fonction globale existe **pour les dix frameworks de la boucle** (Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP) ; PHP natif / Hyperf ne sont pas dans la boucle, chacun pour une raison différente — voir ci-dessous |
+| Les méthodes appelées par les adaptateurs existent réellement | boucle de vérification `tools/contracts/` (job CI dédié, **trois jambes** : la jambe principale installe les paquets les plus récents de chaque framework, le projet séparé `tools/contracts/legacy-symfony64` exécute le même cas Symfony contre 6.4, et la troisième, `tools/contracts/legacy-symfony8`, exécute Symfony 8.1 + Laravel 13 sur PHP 8.6) : elle installe de vrais paquets de framework (un vrai `drupal/core` pour Drupal, deux vrais paquets de version du CMS pour Joomla) et vérifie par réflexion que chaque méthode / constante / fonction globale existe **pour les dix frameworks de la boucle** (Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP) ; PHP natif / Hyperf ne sont pas dans la boucle, chacun pour une raison différente — voir ci-dessous |
 | Sémantique des adaptateurs | La même boucle instancie de vrais objets de requête et de réponse et exécute les adaptateurs, avec deux invariants : `uri()` ne porte pas de scheme/host, et `withHeaders()` s'applique encore après `file()`. Le nombre de SKIP de la boucle est une constante gelée (2 sur la jambe principale, 0 sur la jambe 6.4, 0 sur la jambe 8) et les deux SKIP sont dans Joomla : le vrai chemin de lecture de `#__extensions.params` et la forme de l'installeur — les deux exigent une base de données ou un installeur pour tourner ; chaque cas a en outre un plancher gelé par jambe sur le nombre d'assertions (garde contre l'amaigrissement rédactionnel : un retour anticipé ou un enrobage conditionnel qui exécute moins d'assertions alors que le statut reste PASS passe au rouge) |
 
+
+**Base de tests** : PHPUnit passe ses 1216 tests sur PHP 8.5.6 et PHP 8.6.1, phpstan ne signale aucune erreur ; la matrice de tests CI couvre 8.2–8.6, le lint et le smoke test PHP 8.0 couvrent 8.0–8.6.
 
 **Non vérifié automatiquement (à ne pas lire comme « tout est couvert »)**
 
@@ -682,7 +686,7 @@ Quand Drupal est installé dans un sous-répertoire (par ex. `/sites/app/xhprof`
 
 **Compatibilité Symfony 6.4**
 
-La compatibilité avec Symfony 6.4 a été mesurée (c'est ainsi que deux sur-ajustements invisibles en 7.4 ont été corrigés : les propriétés de `Request` ne portent aucune déclaration de type natif en 6.4, et le charset ajouté par `prepare()` diffère en casse). **Toutes les jambes tournent en CI** : la jambe principale 7.x, le projet séparé `tools/contracts/legacy-symfony64`, qui exécute le même fichier de cas sans le copier, et la jambe `tools/contracts/legacy-symfony8` (Symfony 8.1 + Laravel 13, PHP 8.5) — et elles sont toutes aussi dans le gate des tags.
+La compatibilité avec Symfony 6.4 a été mesurée (c'est ainsi que deux sur-ajustements invisibles en 7.4 ont été corrigés : les propriétés de `Request` ne portent aucune déclaration de type natif en 6.4, et le charset ajouté par `prepare()` diffère en casse). **Toutes les jambes tournent en CI** : la jambe principale 7.x, le projet séparé `tools/contracts/legacy-symfony64`, qui exécute le même fichier de cas sans le copier, et la jambe `tools/contracts/legacy-symfony8` (Symfony 8.1 + Laravel 13, PHP 8.6) — et elles sont toutes aussi dans le gate des tags.
 
 ---
 

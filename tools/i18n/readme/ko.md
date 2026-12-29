@@ -24,7 +24,7 @@ xhprof 확장으로 프로파일링 데이터를 수집해 Redis에 저장합니
 
 ## 요구 사항
 
-- PHP >= 8.0
+- PHP >= 8.0 (CI는 8.0–8.6 지원)
 - xhprof 확장
 - redis 확장
 - Redis 서버
@@ -179,7 +179,9 @@ return [
 
 **2. 보고서 페이지와 정적 리소스** — **컨트롤러도 라우트 등록도 필요하지 않습니다**. 프로파일링이 시작되기 전에 미들웨어가 요청 경로를 확인해 보고서 경로 `/xhprof` 에 맞으면 보고서 페이지를 그대로 반환하고, 리소스 경로(접두사는 `assets_url` 설정에서 읽으며 기본값 `/xhprof-assets`)에 맞으면 정적 리소스를 곧바로 반환합니다.
 
-**3. 설정** — `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` 를 프로젝트의 `config/xhprof.php` 로 복사합니다.
+**3. 설정** — `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` 를 프로젝트의 `config/xhprof.php` 로 복사합니다. 어댑터는 ThinkPHP 의 `Cache::store('redis')` 로 Redis 에 접근하므로 `config/cache.php` 의 `stores` 에도 `redis` store 를 추가해야 합니다(`'type' => 'redis'`, 환경에 맞는 host/port). 깨끗한 ThinkPHP 8 프로젝트에는 기본으로 `file` store 만 있으며, 없으면 플러그인이 조용히 저장을 건너뜁니다.
+
+**검증됨**: 깨끗한 ThinkPHP 8.1.4 프로젝트에서 위 세 단계를 적용한 뒤 `php think service:discover` 가 종료 코드 0으로 끝났고, 비즈니스 요청 저장과 `/xhprof` 보고서 페이지가 정상 동작했으며 프레임워크의 전역 헬퍼 함수와 충돌하지 않았습니다.
 
 ---
 
@@ -641,9 +643,11 @@ src/<Fw>/
 | 어댑터와 진입 배선 동작 | `tests/Unit/Adapter/*Test.php`: 활성화 → 저장 / 비활성화 → 저장 안 함 / 비즈니스 예외 → `finally` 로 여전히 저장 |
 | 열두 프레임워크가 하나의 설정 키 집합을 공유 | config parity 테스트(키 집합 기준이며 바이트 단위가 아님, 주석은 달라도 됨) |
 | 두 README가 서로 대응 | README parity 테스트: `##` / `###` 제목 순서와 코드 블록 수를 비교 |
-| 어댑터가 호출하는 메서드가 실제로 존재 | `tools/contracts/` 검증 루프(별도 CI 잡, **세 개의 leg**: 메인 leg는 각 프레임워크의 최신 패키지를 설치하고, 별도 `tools/contracts/legacy-symfony64` 프로젝트가 같은 Symfony case를 6.4에 대해 실행하며, 세 번째 `tools/contracts/legacy-symfony8` 는 Symfony 8.1 + Laravel 13(PHP 8.5)을 실행합니다): 실제 프레임워크 패키지를 설치하고(Drupal은 실제 `drupal/core`, Joomla는 실제 CMS 릴리스 패키지 두 개) 모든 메서드 / 상수 / 전역 함수의 존재를 리플렉션으로 단언합니다 — **루프에 들어간 10개 프레임워크**(Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP)에 대해. 순수 PHP / Hyperf는 루프 밖이며, 이유는 각각 다릅니다(아래 참조) |
+| 어댑터가 호출하는 메서드가 실제로 존재 | `tools/contracts/` 검증 루프(별도 CI 잡, **세 개의 leg**: 메인 leg는 각 프레임워크의 최신 패키지를 설치하고, 별도 `tools/contracts/legacy-symfony64` 프로젝트가 같은 Symfony case를 6.4에 대해 실행하며, 세 번째 `tools/contracts/legacy-symfony8` 는 Symfony 8.1 + Laravel 13(PHP 8.6)을 실행합니다): 실제 프레임워크 패키지를 설치하고(Drupal은 실제 `drupal/core`, Joomla는 실제 CMS 릴리스 패키지 두 개) 모든 메서드 / 상수 / 전역 함수의 존재를 리플렉션으로 단언합니다 — **루프에 들어간 10개 프레임워크**(Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP)에 대해. 순수 PHP / Hyperf는 루프 밖이며, 이유는 각각 다릅니다(아래 참조) |
 | 어댑터의 의미 | 같은 루프가 실제 request·response 객체를 만들어 어댑터를 실행하며, 두 불변식(`uri()` 에 scheme/host가 없을 것, `file()` 뒤에도 `withHeaders()` 가 적용될 것)을 확인합니다. 루프의 SKIP 수는 동결된 상수(메인 leg 2, 6.4 leg 0, 8 leg 0)이며 둘 다 Joomla에 있습니다: `#__extensions.params` 의 실제 읽기 경로와 설치 프로그램 형태이고, 둘 다 실행하려면 데이터베이스나 설치 프로그램이 필요합니다; 또한 각 case의 단언 수에는 leg별 동결 하한이 있습니다(편집형 축소 방지: 조기 반환/조건 감싸기로 단언을 덜 실행해도 status가 PASS로 남으면 빨간불) |
 
+
+**테스트 기준**: PHPUnit 1216 tests 가 PHP 8.5.6 과 PHP 8.6.1 에서 통과하고, phpstan 은 오류를 보고하지 않습니다. CI 테스트 매트릭스는 8.2–8.6, lint 와 PHP 8.0 스모크는 8.0–8.6 을 커버합니다.
 
 **자동으로 검증되지 않은 항목(«모두 커버되었다»로 읽지 마십시오)**
 
@@ -682,7 +686,7 @@ Drupal을 하위 디렉터리(예: `/sites/app/xhprof`)에 설치하면 기본 �
 
 **Symfony 6.4 호환성**
 
-Symfony 6.4 호환성은 실측으로 확인했습니다(7.4에서는 보이지 않던 과적합 두 가지를 이 과정에서 고쳤습니다: 6.4에서는 `Request` 프로퍼티에 네이티브 타입 선언이 없고, `prepare()` 가 붙이는 charset의 대소문자가 다릅니다). **모든 leg가 CI에서 실행됩니다**: 메인 7.x leg, 같은 case 파일을 복사하지 않고 실행하는 별도 `tools/contracts/legacy-symfony64` 프로젝트, 그리고 `tools/contracts/legacy-symfony8` leg(Symfony 8.1 + Laravel 13, PHP 8.5) — 모든 leg는 tag 게이트에도 들어 있습니다.
+Symfony 6.4 호환성은 실측으로 확인했습니다(7.4에서는 보이지 않던 과적합 두 가지를 이 과정에서 고쳤습니다: 6.4에서는 `Request` 프로퍼티에 네이티브 타입 선언이 없고, `prepare()` 가 붙이는 charset의 대소문자가 다릅니다). **모든 leg가 CI에서 실행됩니다**: 메인 7.x leg, 같은 case 파일을 복사하지 않고 실행하는 별도 `tools/contracts/legacy-symfony64` 프로젝트, 그리고 `tools/contracts/legacy-symfony8` leg(Symfony 8.1 + Laravel 13, PHP 8.6) — 모든 leg는 tag 게이트에도 들어 있습니다.
 
 ---
 
