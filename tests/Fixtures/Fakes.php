@@ -147,7 +147,9 @@ class FileCache extends FakeCache
     public function __construct(string $path)
     {
         $this->path = $path;
-        $state = is_file($path) ? unserialize((string) file_get_contents($path), ['allowed_classes' => false]) : null;
+        $raw = is_file($path) ? (string) file_get_contents($path) : '';
+        // PHP 8.6 对空串 unserialize('') 发 Warning（tempnam 建的是空文件）；空状态按空存储处理
+        $state = $raw !== '' ? unserialize($raw, ['allowed_classes' => false]) : null;
         if (is_array($state)) {
             $this->store = is_array($state['store'] ?? null) ? $state['store'] : [];
             $this->lists = is_array($state['lists'] ?? null) ? $state['lists'] : [];
