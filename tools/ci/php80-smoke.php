@@ -22,7 +22,7 @@ declare(strict_types=1);
  *   php tools/ci/php80-smoke.php lint       # 只跑 lint 扫描面
  *   php tools/ci/php80-smoke.php functions  # 只跑 8.1+ 函数黑名单
  *   php tools/ci/php80-smoke.php classes    # 只跑类加载 + 纯逻辑（需先 composer dump-autoload）
- * 分段调用是 ci.yml 的需要：lint 矩阵格（8.0–8.5）不装依赖，跑不了 classes 段。
+ * 分段调用是 ci.yml 的需要：lint 矩阵格（8.0–8.6）不装依赖，跑不了 classes 段。
  *
  * 退出码：0 全过；1 有检查红；2 用法错误。
  */
