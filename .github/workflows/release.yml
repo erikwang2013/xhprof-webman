@@ -21,7 +21,7 @@ jobs:
   # ci.yml 的 8.0 腿与 release.yml 并行触发、互相没有 needs: 依赖 —— 8.0 腿红，
   # tag 与 Release 照常产生。把它复制成 release 的前置 job：`needs: php80` 让
   # release job（以及其中打 tag 的那一步）在 8.0 没跑绿时根本不会启动。
-  # 只取 8.0 这一格：语法检查单调（8.0 解析器接受的，8.2/8.4/8.6 全部接受），更高
+  # 只取 8.0 这一格：语法检查单调（8.0 解析器接受的，8.2/8.4/8.5 全部接受），更高
   # 版本不带来新信息；单测下限由 release job 自己的 PHP 8.3 phpunit 覆盖。
   # 三段逻辑（lint 扫描面 / 8.1+ 函数黑名单 / 类加载 + 纯逻辑）的实现在
   # tools/ci/php80-smoke.php —— **与 ci.yml 调的是同一份**。这里以前是逐字复制，
@@ -111,7 +111,7 @@ jobs:
       # 喂出错误依赖集（composer 与缓存带回来的 installed.json 对账）。边界与 ci.yml 同：
       # 键反映约束不反映解析，11.x 补丁漂移不改键（策略：dev 工具链跟当前 11.x，炸 CI 不炸
       # 使用者的包），且 minimum-stability: dev + prefer-stable: true 下极端情况可解析到 dev 版本。
-      # 键不含 PHP 版本的理由与 ci.yml 相同：纯 PHP 依赖，8.3 与 8.2–8.6 装的字节级相同。
+      # 键不含 PHP 版本的理由与 ci.yml 相同：纯 PHP 依赖，8.3 与 8.2/8.4/8.5 装的字节级相同。
       - name: Cache composer vendor
         uses: actions/cache@v4
         with:
@@ -195,16 +195,16 @@ jobs:
             echo "::endgroup::"
           done
 
-      # 第三条契约腿（Symfony 8.1 + Laravel 13）**排在最后，且自带一个 PHP 8.6 的
+      # 第三条契约腿（Symfony 8.1 + Laravel 13）**排在最后，且自带一个 PHP 8.5 的
       # setup-php**：它的硬门槛是 PHP >= 8.4.1（composer.json 里写死，Symfony 8 的要求），
       # 而本 job 其余步骤都是**刻意**钉在 8.3 的（单测下限、两条 8.3 契约腿、i18n 门禁各自
-      # 对齐 ci.yml / i18n.yml 的 pin）。切换放最后，8.6 就不会把那些步骤的 PHP 顺带抬走。
+      # 对齐 ci.yml / i18n.yml 的 pin）。切换放最后，8.5 就不会把那些步骤的 PHP 顺带抬走。
       # if: always() 与另外两条腿同义：前面任何一条腿/门禁红了，这条腿仍要跑并打印自己的
       # 结论（掩盖结论等于少跑一条腿）；它红了照样让 job 失败，下面打 tag 仍是 if: success()。
       - uses: shivammathur/setup-php@v2
         if: always()
         with:
-          php-version: '8.6'
+          php-version: '8.5'
           # 与 contracts.yml 的同一条腿逐字一致：xhprof 决定 Symfony.php 的采样类断言
           # 是真跑还是记 SKIP（该腿期望 SKIP 是冻结常量 0，缺扩展就红）；redis 与本 job
           # 其它腿共享同一个 service 容器，留着与 contracts.yml 同名同形。
@@ -308,7 +308,7 @@ jobs:
       #   * --from 必须有值：仓库还没有任何 tag 时（首次发版，previous 为空）从根提交起算
       #     （根提交自身落在 git 的 `..` 范围外，漏一条初始提交，首次发版可接受）。
       # 本步只读 git 历史，写 release-notes.md 与 CHANGELOG.md 两个文件；php 与 git 在 runner
-      # 上都已就位（本 job 的 PHP 此刻是 8.6 —— 上面 Symfony 8 腿的 setup-php 换过；脚本与版本无关）。
+      # 上都已就位（本 job 的 PHP 此刻是 8.5 —— 上面 Symfony 8 腿的 setup-php 换过；脚本与版本无关）。
       - name: Generate release notes and the CHANGELOG section
         run: |
           PREV="${{ steps.version.outputs.previous }}"
