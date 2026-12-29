@@ -9,6 +9,24 @@
 生成的一行 compare 链接），2026-10-04 由同一工具按同一规则回溯生成。
 <!-- CHANGELOG:INSERT：新段落插在这一行下面（保持新→旧） -->
 
+## v3.10.6 — 2026-12-29
+
+### fix（修复）
+
+- **ci**：Symfony 8 契约腿保持 PHP 8.5（锁定依赖不支持 8.6）（9c64d6e）
+- 避免 PHP 8.6 下空缓存文件反序列化告警（5ebfa33）
+
+### docs（文档）
+
+- 补充 PHP 8.5/8.6 兼容、测试基线与 ThinkPHP redis store 说明（9d4d640）
+
+### chore（杂务）
+
+- sync extension manifests for v3.10.6（7c9c9b0）
+- PHP 8.6 加入 CI 矩阵并同步契约与 smoke 配置（813317e）
+
+**完整变更**：https://github.com/erikwang2013/xhprof-webman/compare/v3.10.5...v3.10.6
+
 ## v3.10.5 — 2026-12-28
 
 ### test（测试）
