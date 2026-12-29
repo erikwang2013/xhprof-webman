@@ -26,7 +26,7 @@ declare(strict_types=1);
  *     自己的一份拷贝，于是 13 线在 Symfony 8 上成立。两条线的分界只有真包能钉住。
  *   * `EventSubscriberInterface::getSubscribedEvents()` 8.0 起声明 `array`（6.4/7.x 无返回类型，
  *     8.1.8 实测）—— 这条腿第一次跑就红在这里，是这条腿有判别力的第一个证据。
- * Symfony 8 要求 php >= 8.4.1，所以这条腿在 CI 里跑 PHP 8.5（contracts.yml 的 matrix 逐腿给
+ * Symfony 8 要求 php >= 8.4.1，所以这条腿在 CI 里跑 PHP 8.6（contracts.yml 的 matrix 逐腿给
  * php；主腿与 6.4 腿仍是 8.3）。Laravel 13 在这条腿上**刻意一起装**：它是上游当前线，主腿
  * （Laravel 12）不覆盖它，而它与 Symfony 8 的组合正是上面那个陷阱的现场。
  * 装依赖：`composer install -d tools/contracts/legacy-symfony8`（本机 PHP >= 8.4.1）。

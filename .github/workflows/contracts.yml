@@ -55,13 +55,13 @@ jobs:
             php: '8.3'
           # 第三腿：Symfony 8.1 + Laravel 13（跑 Symfony.php + Laravel.php）。php 只能 8.4.1+：
           # Symfony 8 的硬门槛（8.0 线 >= 8.4，8.1 线 >= 8.4.1，composer.json 里如实写死），
-          # 选 8.5 的理由：与本仓开发机（PHP 8.5.6）同一条线，且 ci.yml 的 test
-          # matrix 里本就有 8.5 —— 不是引入一条没人测过的版本线。这条腿的 vendor 同时装了
+          # 选 8.6 的理由：ci.yml 的 test matrix 覆盖到 8.6（8.2–8.6），取最高测试线验证
+          # Symfony 8 在新版本上的表现；开发机 PHP 8.5.6 仍在同矩阵内。这条腿的 vendor 同时装了
           # symfony/mime（Laravel 13 传递依赖），所以它走的是「有 mime、按内容嗅探」那条分支，
           # 与 6.4 腿的无 mime 分支互补（两条都不是 skip：case 里两种环境各有一条真断言）。
           - leg: symfony8
             install_dir: tools/contracts/legacy-symfony8
-            php: '8.5'
+            php: '8.6'
 
     # cases/Redis.php 是**真 Redis 端到端**（业务请求 → 落库 → 报告页读回），前置就是
     # 127.0.0.1:6379 上有一个真服务器。用 service container 而不是 step 里现装：

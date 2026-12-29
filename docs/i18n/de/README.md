@@ -28,7 +28,7 @@ Dieselbe kleine Flamme ist auch das Site-Icon der Report-Seite, das Marken-Icon 
 
 ## Voraussetzungen
 
-- PHP >= 8.0
+- PHP >= 8.0 (CI deckt 8.0–8.6 ab)
 - xhprof-Erweiterung
 - redis-Erweiterung
 - Redis-Server
@@ -183,7 +183,9 @@ return [
 
 **2. Report-Seite und statische Assets** — **kein Controller und keine Routenregistrierung nötig**: bevor das Profiling startet, prüft die Middleware den Request-Pfad: ein Treffer auf dem Report-Pfad `/xhprof` liefert sofort die Report-Seite, ein Treffer auf dem Asset-Pfad (Präfix aus der Option `assets_url` gelesen, Standard `/xhprof-assets`) liefert direkt das statische Asset.
 
-**3. Konfiguration** — `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` nach `config/xhprof.php` im Projekt kopieren.
+**3. Konfiguration** — `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` nach `config/xhprof.php` im Projekt kopieren. Der Adapter greift über ThinkPHPs `Cache::store('redis')` auf Redis zu; daher muss `config/cache.php` unter `stores` zusätzlich einen `redis`-Store enthalten (`'type' => 'redis'`, host/port passend zur Umgebung). Ein sauberes ThinkPHP-8-Projekt bringt nur einen `file`-Store mit — ohne den `redis`-Store überspringt das Plugin das Speichern still.
+
+**Verifiziert**: Nach den drei Schritten oben in einem sauberen ThinkPHP-8.1.4-Projekt endet `php think service:discover` mit Exit-Code 0, Geschäftsanfragen werden gespeichert und die `/xhprof`-Report-Seite funktioniert – ohne Konflikt mit den globalen Helper-Funktionen des Frameworks.
 
 ---
 
@@ -645,9 +647,11 @@ src/<Fw>/
 | Verhalten von Adaptern und Eintragsverdrahtung | `tests/Unit/Adapter/*Test.php`: aktiviert → gespeichert / deaktiviert → nicht gespeichert / Business-Exception → trotzdem über `finally` gespeichert |
 | Alle zwölf Frameworks teilen einen Satz von Konfigurationsschlüsseln | Parity-Test der Konfiguration (Schlüsselmengen, nicht byteweise; Kommentare dürfen abweichen) |
 | Die beiden READMEs spiegeln einander | README-Parity-Test: vergleicht die Reihenfolge der `##`/`###`-Überschriften und die Anzahl der Codeblöcke |
-| Die von den Adaptern aufgerufenen Methoden existieren wirklich | `tools/contracts/`-Verifikationsschleife (eigener CI-Job, **drei Beine**: das Hauptbein installiert die jeweils neuesten Pakete, das separate Projekt `tools/contracts/legacy-symfony64` fährt denselben Symfony-Case gegen 6.4, und das dritte, `tools/contracts/legacy-symfony8`, fährt Symfony 8.1 + Laravel 13 auf PHP 8.5): sie installiert echte Framework-Pakete (echtes `drupal/core` für Drupal, zwei echte CMS-Release-Pakete für Joomla) und prüft per Reflection, dass jede Methode / Konstante / globale Funktion existiert — **für die zehn Frameworks in der Schleife** (Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP); reines PHP / Hyperf sind nicht in der Schleife, aus jeweils unterschiedlichen Gründen — siehe unten |
+| Die von den Adaptern aufgerufenen Methoden existieren wirklich | `tools/contracts/`-Verifikationsschleife (eigener CI-Job, **drei Beine**: das Hauptbein installiert die jeweils neuesten Pakete, das separate Projekt `tools/contracts/legacy-symfony64` fährt denselben Symfony-Case gegen 6.4, und das dritte, `tools/contracts/legacy-symfony8`, fährt Symfony 8.1 + Laravel 13 auf PHP 8.6): sie installiert echte Framework-Pakete (echtes `drupal/core` für Drupal, zwei echte CMS-Release-Pakete für Joomla) und prüft per Reflection, dass jede Methode / Konstante / globale Funktion existiert — **für die zehn Frameworks in der Schleife** (Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP); reines PHP / Hyperf sind nicht in der Schleife, aus jeweils unterschiedlichen Gründen — siehe unten |
 | Semantik der Adapter | Dieselbe Schleife erzeugt echte Request- und Response-Objekte und fährt die Adapter, inklusive zweier Invarianten: `uri()` trägt kein scheme/host, und `withHeaders()` gilt auch nach `file()`. Die SKIP-Zahl der Schleife ist eine eingefrorene Konstante (2 auf dem Hauptbein, 0 auf dem 6.4-Bein, 0 auf dem 8-Bein), und beide SKIPs liegen in Joomla: der echte Lesepfad von `#__extensions.params` und die Form des Installers — beide brauchen eine Datenbank oder einen Installer, um zu laufen; jeder Case hat zusätzlich eine pro Bein eingefrorene Untergrenze für die Assertion-Zahl (Schutz gegen redaktionelles Schrumpfen: ein früher Return oder eine bedingte Umhüllung, die weniger Assertions laufen lässt, während der Status PASS bleibt, wird rot) |
 
+
+**Testbasis**: PHPUnit läuft mit 1216 Tests auf PHP 8.5.6 und PHP 8.6.1 fehlerfrei durch, phpstan meldet keine Fehler; die CI-Testmatrix deckt 8.2–8.6 ab, Lint und der PHP-8.0-Smoke-Test decken 8.0–8.6 ab.
 
 **Nicht automatisch verifiziert (nicht als „alles ist abgedeckt“ lesen)**
 
@@ -686,7 +690,7 @@ Ist Drupal in einem Unterverzeichnis installiert (z. B. `/sites/app/xhprof`), ka
 
 **Symfony-6.4-Kompatibilität**
 
-Die Symfony-6.4-Kompatibilität wurde vermessen (so wurden zwei auf 7.4 unsichtbare Überanpassungen behoben: `Request`-Eigenschaften tragen auf 6.4 keine native Typdeklaration, und der von `prepare()` ergänzte Charset unterscheidet sich in der Groß-/Kleinschreibung). **Alle Beine laufen in CI**: das Hauptbein 7.x, das separate Projekt `tools/contracts/legacy-symfony64`, das dieselbe Case-Datei ohne Kopie fährt, und das Bein `tools/contracts/legacy-symfony8` (Symfony 8.1 + Laravel 13, PHP 8.5) — und alle stehen auch im Tag-Gate.
+Die Symfony-6.4-Kompatibilität wurde vermessen (so wurden zwei auf 7.4 unsichtbare Überanpassungen behoben: `Request`-Eigenschaften tragen auf 6.4 keine native Typdeklaration, und der von `prepare()` ergänzte Charset unterscheidet sich in der Groß-/Kleinschreibung). **Alle Beine laufen in CI**: das Hauptbein 7.x, das separate Projekt `tools/contracts/legacy-symfony64`, das dieselbe Case-Datei ohne Kopie fährt, und das Bein `tools/contracts/legacy-symfony8` (Symfony 8.1 + Laravel 13, PHP 8.6) — und alle stehen auch im Tag-Gate.
 
 ---
 

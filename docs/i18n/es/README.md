@@ -28,7 +28,7 @@ Esa misma llamita es también el icono del sitio, el icono de marca de la esquin
 
 ## Requisitos
 
-- PHP >= 8.0
+- PHP >= 8.0 (CI cubre 8.0–8.6)
 - extensión xhprof
 - extensión redis
 - servidor Redis
@@ -183,7 +183,9 @@ return [
 
 **2. Página de informe y recursos estáticos** — **no hace falta controlador ni registrar rutas**: antes de que empiece el perfilado, el middleware inspecciona la ruta de la petición: un acierto en la ruta de informe `/xhprof` devuelve la página de informe al momento, y un acierto en la ruta de recursos (prefijo leído de la opción `assets_url`, por defecto `/xhprof-assets`) devuelve directamente el recurso estático.
 
-**3. Configuración** — Copia `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` al `config/xhprof.php` del proyecto.
+**3. Configuración** — Copia `vendor/aaron-dev/xhprof-webman/src/Thinkphp/config/xhprof.php` al `config/xhprof.php` del proyecto. El adaptador accede a Redis mediante `Cache::store('redis')` de ThinkPHP, así que también debes añadir un store `redis` en `config/cache.php` dentro de `stores` (`'type' => 'redis'`, con host/puerto según tu entorno); un proyecto ThinkPHP 8 limpio solo trae un store `file`, y sin él el plugin omite silenciosamente el guardado.
+
+**Verificado**: tras los tres pasos anteriores en un proyecto ThinkPHP 8.1.4 limpio, `php think service:discover` termina con código 0, las peticiones de negocio se guardan y la página de informe `/xhprof` funciona, sin conflicto con las funciones auxiliares globales del framework.
 
 ---
 
@@ -645,9 +647,11 @@ src/<Fw>/
 | Comportamiento de los adaptadores y del cableado de entrada | `tests/Unit/Adapter/*Test.php`: activado → guardado / desactivado → no guardado / excepción de negocio → guardado igualmente vía `finally` |
 | Los doce frameworks comparten un mismo conjunto de claves de configuración | test de paridad de configuración (conjuntos de claves, no byte a byte; los comentarios pueden diferir) |
 | Los dos README se reflejan mutuamente | test de paridad de README: compara la secuencia de encabezados `##` / `###` y el número de bloques de código |
-| Los métodos que llaman los adaptadores existen de verdad | ciclo de verificación `tools/contracts/` (job de CI propio, **tres tramos**: el tramo principal instala los paquetes más recientes de cada framework, el proyecto aparte `tools/contracts/legacy-symfony64` ejecuta el mismo caso de Symfony contra 6.4, y el tercero, `tools/contracts/legacy-symfony8`, ejecuta Symfony 8.1 + Laravel 13 sobre PHP 8.5): instala paquetes reales de los frameworks (`drupal/core` real para Drupal, dos paquetes de versión reales del CMS para Joomla) y comprueba por reflexión que existan todos los métodos / constantes / funciones globales **para los diez frameworks del ciclo** (Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP); PHP puro / Hyperf no están en el ciclo, cada uno por un motivo distinto — ver abajo |
+| Los métodos que llaman los adaptadores existen de verdad | ciclo de verificación `tools/contracts/` (job de CI propio, **tres tramos**: el tramo principal instala los paquetes más recientes de cada framework, el proyecto aparte `tools/contracts/legacy-symfony64` ejecuta el mismo caso de Symfony contra 6.4, y el tercero, `tools/contracts/legacy-symfony8`, ejecuta Symfony 8.1 + Laravel 13 sobre PHP 8.6): instala paquetes reales de los frameworks (`drupal/core` real para Drupal, dos paquetes de versión reales del CMS para Joomla) y comprueba por reflexión que existan todos los métodos / constantes / funciones globales **para los diez frameworks del ciclo** (Slim / Symfony / Yii3 / Yii2 / Joomla / WordPress / Drupal / Laravel / Webman / ThinkPHP); PHP puro / Hyperf no están en el ciclo, cada uno por un motivo distinto — ver abajo |
 | Semántica de los adaptadores | El mismo ciclo instancia objetos reales de petición y respuesta y ejecuta los adaptadores, con dos invariantes: `uri()` no lleva scheme/host, y `withHeaders()` sigue aplicándose después de `file()`. El número de SKIP del ciclo es una constante congelada (2 en el tramo principal, 0 en el tramo 6.4, 0 en el tramo 8) y ambos SKIP están en Joomla: la ruta de lectura real de `#__extensions.params` y la forma del instalador, y para ejecutar ambas hace falta una base de datos o un instalador; cada caso tiene además un suelo congelado por tramo para el número de aserciones (guarda contra el encogimiento editorial: un retorno temprano o un envoltorio condicional que ejecute menos aserciones mientras el estado sigue en PASS se pone rojo) |
 
+
+**Base de pruebas**: PHPUnit pasa sus 1216 tests en PHP 8.5.6 y PHP 8.6.1, phpstan no informa errores; la matriz de pruebas de CI cubre 8.2–8.6, y el lint y el smoke de PHP 8.0 cubren 8.0–8.6.
 
 **No verificado automáticamente (no lo leas como «todo queda cubierto»)**
 
@@ -686,7 +690,7 @@ Cuando Drupal está instalado bajo un subdirectorio (por ejemplo `/sites/app/xhp
 
 **Compatibilidad con Symfony 6.4**
 
-La compatibilidad con Symfony 6.4 se ha medido (así se corrigieron dos sobreajustes invisibles en 7.4: las propiedades de `Request` no llevan declaración de tipo nativa en 6.4, y el charset que añade `prepare()` difiere en mayúsculas/minúsculas). **Los tres tramos corren en CI**: el tramo principal 7.x, el proyecto aparte `tools/contracts/legacy-symfony64`, que ejecuta el mismo archivo de caso sin copiarlo, y el tramo `tools/contracts/legacy-symfony8` (Symfony 8.1 + Laravel 13, PHP 8.5) — y los tres también están en el gate de tags.
+La compatibilidad con Symfony 6.4 se ha medido (así se corrigieron dos sobreajustes invisibles en 7.4: las propiedades de `Request` no llevan declaración de tipo nativa en 6.4, y el charset que añade `prepare()` difiere en mayúsculas/minúsculas). **Los tres tramos corren en CI**: el tramo principal 7.x, el proyecto aparte `tools/contracts/legacy-symfony64`, que ejecuta el mismo archivo de caso sin copiarlo, y el tramo `tools/contracts/legacy-symfony8` (Symfony 8.1 + Laravel 13, PHP 8.6) — y los tres también están en el gate de tags.
 
 ---
 

@@ -1,6 +1,6 @@
 {
     "name": "erikwang2013/xhprof-contracts",
-    "description": "契约验证环：用真实 PSR 包校验 tests/Stubs 的框架桩与真实框架 API 是否一致。独立嵌套项目，不与主仓库共享依赖。主腿是 PHP 8.3 线（contracts.yml 的 matrix 逐腿 pin：主腿/6.4 腿 8.3，symfony8 腿 8.5）；config.platform.php 把**解析平台**钉在 8.3，这样在更高版本的开发机（本机 8.5.6）上跑 composer update 也不会解析出要求 > 8.3 的包 —— 那种锁在 CI 上装不上，而「装不上」与「验不过」是两回事，别让它变成某天突然的 CI 噪声。legacy-symfony8 是独立嵌套项目、有自己的 platform 语义（php >= 8.4.1）。",
+    "description": "契约验证环：用真实 PSR 包校验 tests/Stubs 的框架桩与真实框架 API 是否一致。独立嵌套项目，不与主仓库共享依赖。主腿是 PHP 8.3 线（contracts.yml 的 matrix 逐腿 pin：主腿/6.4 腿 8.3，symfony8 腿 8.6）；config.platform.php 把**解析平台**钉在 8.3，这样在更高版本的开发机（本机 8.5.6）上跑 composer update 也不会解析出要求 > 8.3 的包 —— 那种锁在 CI 上装不上，而「装不上」与「验不过」是两回事，别让它变成某天突然的 CI 噪声。legacy-symfony8 是独立嵌套项目、有自己的 platform 语义（php >= 8.4.1）。",
     "type": "project",
     "license": "MIT",
     "repositories": [

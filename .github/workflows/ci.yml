@@ -22,7 +22,9 @@ jobs:
       matrix:
         # 8.5 自 2026-10-03 进矩阵：进场前在本机 PHP 8.5.6 上按"Lint all PHP files"
         # 完全相同的扫描面全量 php -l 过一遍（179 个文件，0 个非 "No syntax errors"）。
-        php: ['8.0', '8.1', '8.2', '8.3', '8.4', '8.5']
+        # 8.6 自 2026-12-29 进矩阵：在 PHP 8.6.1 容器上按同一扫描面全量 php -l 过一遍
+        # （201 个文件，0 个非 "No syntax errors"）。
+        php: ['8.0', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -33,7 +35,7 @@ jobs:
       # joomla/ wordpress/ 是随包交付的 PHP（.gitattributes 的 export-ignore 清单刻意
       # 不含它们，理由写在那份文件里），与 src/ 一样声明要跑在 composer.json 的
       # php >= 8.0 上，此前的**唯一**解析点却是契约环，而契约环钉在单一 PHP 8.3
-      # （contracts.yml 的 setup-php 步）—— 这两个目录在 8.0–8.5 矩阵里一次 php -l
+      # （contracts.yml 的 setup-php 步）—— 这两个目录在 8.0–8.6 矩阵里一次 php -l
       # 都没跑过。并进扫描面，让下限真正被覆盖。
       #
       # 扫描面与逐项理由的**单一来源**是 tools/ci/php80-smoke.php 的 checkLint()：
@@ -41,7 +43,7 @@ jobs:
       # 跑在单一 PHP 8.3 上，只能证明"是合法 8.3"）、tools/ci 与 tools/purge.php
       # （同样的 8.0 声明，此前不在任何 lint 面上）并进扫描面的原因都写在那个函数里。
       # tools/contracts 不在面上（声明 php >= 8.2，放进 8.0/8.1 矩阵格是假红），也在那里。
-      # 这一格只负责把那份清单交给 8.0–8.5 六种解释器各跑一遍。
+      # 这一格只负责把那份清单交给 8.0–8.6 七种解释器各跑一遍。
       - name: Lint all PHP files
         run: php tools/ci/php80-smoke.php lint
 
@@ -95,7 +97,9 @@ jobs:
         # **刻意不开启**：那 16 条是 ReflectionProperty::setAccessible()（另一批在删）
         # 与一处「null 用作数组偏移」（src/Core/XhprofLib/Utils/XhprofLib.php，不在
         # 清理批次里）—— 开了会红在非本批文件上，会无故变红的闸门会被忽略。
-        php: ['8.2', '8.3', '8.4', '8.5']
+        # 8.6 自 2026-12-29 进矩阵：在 PHP 8.6.1 上跑全量 `--no-coverage`
+        # （1216 tests / 10025 assertions / 0 failures / exit 0，无 Deprecation）。
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
         include:
           # 覆盖率只在一个格子收：单为 8.3 装 pcov（比 xdebug 省时得多），其它格子
           # coverage: none 保持原速。选 pcov 而不是 xdebug 不依赖 runner 上 xdebug 的
@@ -110,7 +114,7 @@ jobs:
         with:
           # 覆盖率格的差分闸门要拿 PR base sha 跑 `git diff`；默认 fetch-depth: 1
           # 只取到 merge commit 本身，base 提交不在本地 → git diff 报 unknown revision。
-          # 仓库很小，四条腿全量取历史可以忽略。
+          # 仓库很小，五条腿全量取历史可以忽略。
           fetch-depth: 0
       - uses: shivammathur/setup-php@v2
         with:
@@ -132,7 +136,7 @@ jobs:
       # PHPUnit 11.x 的补丁漂移不改键（成文策略：dev 工具链永远跟当前 11.x，炸的是 CI
       # 而不是使用者安装的包）；composer.json 还有 minimum-stability: dev +
       # prefer-stable: true，极端情况下解析可落到 dev 标记的版本。
-      # 键不含 PHP 版本：依赖全是纯 PHP 包，四个矩阵格（8.2/8.3/8.4/8.5）装的字节级相同，
+      # 键不含 PHP 版本：依赖全是纯 PHP 包，五个矩阵格（8.2–8.6）装的字节级相同，
       # 共用一个缓存是对的 —— 只有当依赖里出现按 PHP 版本编译的扩展二进制时，才需要把
       # ${{ matrix.php }} 编进键里。键与 release.yml 的根 install 刻意同名（同一份根依赖），
       # 改要一起改。
